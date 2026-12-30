@@ -1,0 +1,19 @@
+{
+  "name": "dungeon-owner-game",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5190 --host",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "check": "node scripts/check.mjs",
+    "shots": "node scripts/shots.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.56.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

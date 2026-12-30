@@ -1,0 +1,6 @@
+{
+  "rockfall": { "name": "Rockfall", "cost": 25, "half": 2, "damage": 30, "about": "Loose rocks hung from the ceiling. Hits everyone below." },
+  "spikes": { "name": "Spikes", "cost": 15, "half": 0, "damage": 26, "about": "Stabs whoever steps on them." },
+  "heart": { "name": "Heart", "cost": 0, "half": 1, "damage": 0, "about": "The heart of your dungeon." },
+  "hoard": { "name": "Hoard", "cost": 0, "half": 1, "damage": 0, "about": "All your gold. It’s what they came for." }
+}

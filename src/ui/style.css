@@ -1,0 +1,24 @@
+:root { --ink: #d9d2c2; --dim: #9a9384; --panel: #13121af0; --line: #46413a; --gold: #e2b04e; --bad: #d8695a; --pad: 10px; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0b10; color: var(--ink); font: 16px/1.35 "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; user-select: none; -webkit-user-select: none; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 4px; min-height: 46px; padding: 5px 12px; cursor: pointer; touch-action: manipulation; line-height: 1.15; }
+button small { display: block; color: var(--dim); font-size: 13px; }
+button:disabled { opacity: 0.45; cursor: default; }
+button[aria-pressed="true"] { border-color: var(--gold); background: #2c2417; color: #f4e2b8; }
+button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+button.main { border-color: var(--gold); color: #f4e2b8; }
+#stats { position: fixed; top: max(var(--pad), env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); display: flex; gap: 16px; align-items: baseline; pointer-events: none; text-shadow: 0 1px 3px #000, 0 0 8px #000; font-variant-numeric: tabular-nums; }
+#stats b { font-size: 21px; font-weight: 600; } #stats .g { color: var(--gold); } #stats span { white-space: nowrap; }
+#stats button { margin-left: auto; pointer-events: auto; min-height: 40px; }
+#lesson, #note { position: fixed; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(430px, calc(100% - 24px)); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 16px; text-align: center; text-wrap: balance; pointer-events: none; }
+#lesson { top: calc(max(var(--pad), env(safe-area-inset-top)) + 50px); } #lesson b { display: block; font-size: 19px; color: #f4e2b8; font-weight: 600; }
+#note { bottom: calc(max(var(--pad), env(safe-area-inset-bottom)) + 66px); opacity: 0; transition: opacity 0.2s; padding: 7px 14px; }
+#lesson:empty { display: none; }
+#bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 7px; padding: 8px max(10px, env(safe-area-inset-right)) max(var(--pad), env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); overflow-x: auto; scrollbar-width: none; pointer-events: none; }
+#bar > * { pointer-events: auto; flex: none; } #bar > :first-child { margin-left: auto; } #bar > :last-child { margin-right: auto; }
+#says { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+#says div { position: absolute; transform: translate(-50%, -100%); background: #ece5d3; color: #1c1820; border-radius: 8px; padding: 3px 10px 4px; font-size: 15px; white-space: nowrap; }
+#says div::after { content: ""; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-top-color: #ece5d3; border-bottom: 0; }
+#cover { position: fixed; inset: 0; display: grid; place-items: center; background: #0b0b10; text-align: center; padding: 24px; }
+@media (max-height: 480px) { #lesson { top: max(6px, env(safe-area-inset-top)); padding: 6px 14px; max-width: min(400px, 46%); } #lesson b { font-size: 17px; } }

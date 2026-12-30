@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Dungeon demo</title>
+<style>
+:root{--ink:#e9efe9;--dim:#9db0ae;--panel:#17232a;--raise:#22333b;--line:#35505a;--gold:#f2c14e;--ess:#7fe0c3;--bad:#ff7d6b;--go:#d9f27e}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#101a20;color:var(--ink);font:14px/1.35 "Avenir Next","Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;background:var(--raise);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:6px 12px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:2px solid var(--go);outline-offset:1px}
+button:disabled{opacity:.42;cursor:default}
+button.on{background:var(--go);color:#18230a;border-color:var(--go);font-weight:600}
+#app{display:grid;height:100%;height:100dvh;grid-template:auto 1fr/1fr 330px;grid-template-areas:"hud hud" "view panel"}
+#hud{grid-area:hud;display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap;padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));padding-top:max(8px,env(safe-area-inset-top));background:var(--panel);border-bottom:1px solid var(--line)}
+.stat{display:flex;flex-direction:column;line-height:1.15;font-variant-numeric:tabular-nums}
+.stat b{font-size:18px}.stat small{color:var(--dim);font-size:12px}
+.sp{flex:1}.row{display:flex;gap:6px}
+#view{grid-area:view;position:relative;overflow:hidden;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#next{position:absolute;left:10px;top:10px;max-width:min(340px,calc(100% - 20px));background:#17232aee;border:1px solid var(--line);border-radius:10px;padding:8px 12px;pointer-events:none}
+#next b{font-size:15px}#next .d{color:var(--dim);font-size:13px}#next .big{color:var(--bad)}
+#in{position:absolute;left:10px;bottom:10px;right:10px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
+#in button{pointer-events:auto;text-align:left;background:#17232aee;padding:5px 10px;line-height:1.2}
+#in i{display:block;height:4px;border-radius:2px;background:#48323a;margin-top:4px;overflow:hidden}#in i u{display:block;height:100%;background:var(--bad)}
+#in small{color:var(--dim)}
+#toast{position:absolute;left:50%;top:45%;transform:translateX(-50%);background:#0c1317;border:1px solid var(--bad);border-radius:8px;padding:8px 14px;opacity:0;transition:opacity .2s;pointer-events:none;text-align:center}
+#panel{grid-area:panel;display:flex;flex-direction:column;background:var(--panel);border-left:1px solid var(--line);min-height:0;padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom)}
+#tabs{display:flex;gap:4px;padding:8px}#tabs button{flex:1;padding:6px 4px}
+#body{overflow:auto;padding:4px 12px 14px;flex:1;min-height:0;overscroll-behavior:contain}
+h2{font-size:18px;margin:6px 0 2px}p{margin:4px 0 10px}.dim{color:var(--dim)}
+.pal{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pal button{display:grid;grid-template-columns:40px 1fr;gap:0 8px;align-items:center;text-align:left;padding:6px;min-height:52px;line-height:1.15}
+.pal canvas{position:static;width:40px;height:30px;grid-row:span 2;border-radius:3px}
+.pal small{color:var(--ess)}.pal .on small{color:inherit}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}.acts .w{grid-column:span 2}
+.doors{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0 12px}.doors button{padding:6px 2px}
+.item{border-top:1px solid var(--line);padding:9px 0}.item b{font-weight:600}
+.good{color:var(--ess)}.bad{color:var(--bad)}.gold{color:var(--gold)}
+#modal{position:fixed;inset:0;background:#0a1114cc;display:none;place-items:center;padding:16px;z-index:5}
+#modal.show{display:grid}
+#card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;max-width:460px;width:100%;max-height:100%;overflow:auto}
+#card h1{font-size:24px;margin:0 0 8px}#card li{margin:6px 0}#card ul{padding-left:18px;margin:8px 0 16px}
+@media (orientation:portrait){
+ #app{grid-template:auto 1fr minmax(210px,34%)/100%;grid-template-areas:"hud" "view" "panel"}
+ #panel{border-left:0;border-top:1px solid var(--line)}
+ .pal{grid-template-columns:repeat(auto-fill,minmax(158px,1fr))}
+ #hud{gap:6px 12px}
+}
+@media (max-height:480px){#app{grid-template-columns:1fr 270px}#hud{padding-block:4px}#hud button{min-height:36px}.stat b{font-size:16px}.pal{grid-template-columns:1fr}#tabs{padding:6px}#next .t{display:none}}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="hud">
+  <div class="stat"><b id="sG" class="gold"></b><small>gold</small></div>
+  <div class="stat"><b id="sB"></b><small>on show</small></div>
+  <div class="stat"><b id="sE" class="good"></b><small>essence</small></div>
+  <div class="stat"><b id="sF"></b><small>fame</small></div>
+  <span class="sp"></span>
+  <div class="row"><button data-a="gate" id="gate"></button><button data-a="speed" id="speed" aria-label="Game speed"></button><button data-a="menu">Menu</button></div>
+ </div>
+ <div id="view"><canvas id="cv"></canvas><div id="next"></div><div id="in"></div><div id="toast" role="status"></div></div>
+ <div id="panel"><div id="tabs"></div><div id="body"></div></div>
+</div>
+<div id="modal"><div id="card" role="dialog" aria-modal="true"></div></div>
+<script id="sim">
+// ---------- The simulation: no drawing or page code in here, so it can run headless ----------
+const Sim = (() => {
+  const COLS = 9, ROWS = 24, GATE_C = 4;
+  const key = (c, r) => c + ',' + r;
+  const un = k => k.split(',').map(Number);
+  const DIRS = { N: [0, -1], S: [0, 1], W: [-1, 0], E: [1, 0] };
+
+  // kind: trap | den | lure | plain. `n` is charges for a trap, monsters for a den.
+  const ROOMS = {
+    hall:    { name: 'Hall', cost: 6, kind: 'plain', about: 'An empty passage. Cheap, and it gets people where you want them.' },
+    spikes:  { name: 'Spikes', cost: 18, kind: 'trap', n: 3, dmg: 15, about: 'Stabs one adventurer hard, usually whoever leads.' },
+    fire:    { name: 'Fire jets', cost: 28, kind: 'trap', n: 2, dmg: 10, about: 'Burns the whole party. Half as strong on anyone wet.' },
+    shock:   { name: 'Shock plate', cost: 28, kind: 'trap', n: 2, dmg: 8, about: 'Jolts the whole party. Double on anyone wet.' },
+    water:   { name: 'Flooded room', cost: 14, kind: 'plain', about: 'Soaks the party for their next three rooms. Put shock after it, never fire.' },
+    dark:    { name: 'Darkness', cost: 14, kind: 'plain', about: 'Shakes their nerve. Traps next door can’t be spotted, and monsters next door strike first.' },
+    goblins: { name: 'Goblin den', cost: 30, kind: 'den', n: 3, hp: 20, atk: 4, mon: 'goblin', about: 'Three quick fighters. Reliable against anyone.' },
+    crypt:   { name: 'Crypt', cost: 36, kind: 'den', n: 2, hp: 34, atk: 6, mon: 'skeleton', about: 'Two tough skeletons. Clerics tear through them.' },
+    spiders: { name: 'Spider nest', cost: 32, kind: 'den', n: 4, hp: 11, atk: 3, mon: 'spider', about: 'Bites poison, which keeps hurting for several rooms. Weak to mages.' },
+    mimic:   { name: 'Mimic', cost: 34, kind: 'den', n: 1, hp: 48, atk: 10, mon: 'mimic', about: 'Looks like treasure to everyone. Its first bite does triple damage.' },
+    vault:   { name: 'Treasure room', cost: 20, kind: 'lure', about: 'Holds gold you put on show. It pulls parties toward it and keeps them inside longer.' },
+    camp:    { name: 'Rest spot', cost: 12, kind: 'lure', about: 'Heals a party a little and restores their nerve. Tempts hurt people deeper.' },
+    lair:    { name: 'Boss lair', cost: 110, kind: 'den', n: 1, hp: 190, atk: 15, mon: 'boss', about: 'One huge monster that hits two people at once. It can guard gold as well.' },
+  };
+  const HAZ = { spikes: 1, fire: 1, shock: 1, goblins: 1, crypt: 1, spiders: 1, lair: 1, mimic: 1 };
+  const CLASSES = {
+    knight:    { name: 'Knight', hp: 58, atk: 6, about: 'Takes hits for the others' },
+    thief:     { name: 'Thief', hp: 38, atk: 5, about: 'Spots and disarms traps' },
+    cleric:    { name: 'Cleric', hp: 42, atk: 4, about: 'Heals, and destroys undead' },
+    mage:      { name: 'Mage', hp: 30, atk: 7, about: 'Hits every monster at once' },
+    barbarian: { name: 'Barbarian', hp: 54, atk: 9, about: 'Strong, and slow to run' },
+  };
+  const TRAITS = {
+    greedy: { name: 'greedy', greed: 1 }, timid: { name: 'timid', nerve: -.2 }, brave: { name: 'brave', nerve: .22 },
+    fire: { name: 'afraid of fire', fears: ['fire'] }, spiders: { name: 'afraid of spiders', fears: ['spiders'] },
+    undead: { name: 'afraid of the undead', fears: ['crypt'] }, dark: { name: 'afraid of the dark', fears: ['dark'] },
+  };
+  const FIRST = 'Mara Bram Odile Tarn Wick Sela Corin Hesper Dunstan Ivo Petra Lorcan Yara Fenn Greta Osric Nell Rook Tamsin Aldo Brenna Cass Edda Hollis Junia Marek Orla Quill Sable Vance'.split(' ');
+  const LAST = 'Ashdown Copperhand Vale Thrush Marsh Oakes Fell Pike Hollow Reed Stone Larke Grim Wren Holt'.split(' ');
+  const PARTY = ['Brass Lanterns', 'Lucky Few', 'Mudlarks', 'Second Sons', 'Crow Street Crew', 'Honest Thieves', 'Red Scarves', 'Tin Saints', 'Late Company', 'Long Rope', 'Bent Nails', 'Three Coins'];
+  const BIG = ['The Paladin’s Company', 'The King’s Surveyors', 'The Ninth Banner', 'The Widow’s Guard'];
+  const RIVALS = [{ n: 'the Hollow Crown', f: 'spiders' }, { n: 'Emberdeep', f: 'fire' }, { n: 'the Quiet Stair', f: 'dark' }, { n: 'Bonewater', f: 'undead' }];
+  const RELICS = ['a singing dagger', 'a cracked crown', 'a glass key', 'a silver mask', 'a black lantern'];
+
+  let G, fx = [];
+  const say = (p, t, s = 3.2) => { p.thought = t; p.thoughtT = s; };
+  const pop = (k, t, c) => { if (fx.length < 60) fx.push({ k, t, c }); };
+  function rnd() { // seeded, and its state is part of the save
+    G.seed = (G.seed + 0x6D2B79F5) | 0; let t = G.seed;
+    t = Math.imul(t ^ t >>> 15, 1 | t); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  }
+  const pick = a => a[Math.floor(rnd() * a.length)];
+  const log = (t, c = '') => { G.log.unshift({ t, c }); G.log.length = Math.min(G.log.length, 60); };
+
+  function mkRoom(type, lvl = 1) {
+    const d = ROOMS[type], r = { type, lvl, v: ++G.ver, bait: 0, busy: 0 };
+    if (d.kind === 'trap') r.charges = d.n;
+    if (d.kind === 'den') r.mon = Array.from({ length: d.n }, () => ({ hp: monHp(r), max: monHp(r) }));
+    return r;
+  }
+  const monHp = r => Math.round(ROOMS[r.type].hp * (1 + .35 * (r.lvl - 1)));
+  const power = r => 1 + .35 * (r.lvl - 1);
+
+  function create(seed = 7, empty = false) {
+    G = { fmt: 1, seed, t: 0, ver: 0, gold: 120, ess: 130, fame: 5, gate: false, opened: false, rooms: {}, walls: {}, parties: [], queue: [], known: [], log: [], reports: [], trophies: [], pid: 0, bigIn: 6, away: false, awayLeft: 0, kills: 0 };
+    fx = [];
+    if (!empty) {
+      const put = (c, r, t) => G.rooms[key(c, r)] = mkRoom(t);
+      put(4, 0, 'hall'); put(4, 1, 'spikes'); put(3, 1, 'hall'); put(3, 2, 'goblins'); put(4, 2, 'camp');
+      put(5, 2, 'water'); put(5, 3, 'shock'); put(4, 3, 'vault'); G.rooms['4,3'].bait = 60;
+      G.walls['3,2,E'] = 1; G.walls['4,2,S'] = 1;
+    } else G.rooms['4,0'] = mkRoom('hall');
+    fillQueue(); G.queue[0].eta = 14;
+    return G;
+  }
+
+  // ---------- the grid ----------
+  const wallKey = (c, r, d) => d === 'E' ? `${c},${r},E` : d === 'S' ? `${c},${r},S` : d === 'W' ? `${c - 1},${r},E` : `${c},${r - 1},S`;
+  function nbs(k, blocked) {
+    const [c, r] = un(k), out = [];
+    for (const d in DIRS) {
+      const q = key(c + DIRS[d][0], r + DIRS[d][1]);
+      if (G.rooms[q] && q !== blocked && !(G.rooms[q].busy > 0) && !G.walls[wallKey(c, r, d)]) out.push(q);
+    }
+    return out;
+  }
+  function route(from, ok, goal, blocked) {
+    const prev = { [from]: null }, q = [from];
+    while (q.length) {
+      const k = q.shift();
+      if (goal(k)) { const p = []; let x = k; while (prev[x] !== null) { p.unshift(x); x = prev[x]; } return p; }
+      for (const n of nbs(k, blocked)) if (!(n in prev) && ok(n)) { prev[n] = k; q.push(n); }
+    }
+    return null;
+  }
+  const inside = () => G.parties.filter(p => p.members.length);
+  const busyCell = k => inside().some(p => p.at === k || p.to === k);
+  const exitOk = blocked => inside().every(p => route(p.to || p.at, () => true, k => k === '4,0', blocked));
+  const digCost = (k, type) => ROOMS[type].cost + (G.rooms[k] ? 0 : un(k)[1] * 2);
+  const refund = r => Math.floor(ROOMS[r.type].cost * .5 * r.lvl);
+
+  function canPlace(k, type) {
+    const [c, r] = un(k), old = G.rooms[k];
+    if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return 'Solid rock';
+    if (k === '4,0' && type !== 'hall') return 'The entrance has to stay a hall';
+    if (type === 'lair' && Object.values(G.rooms).some(r => r.type === 'lair')) return 'A dungeon has only one boss';
+    if (old) {
+      if (old.type === type) return 'It’s already that room';
+      if (old.busy > 0) return 'Still being built';
+      if (busyCell(k)) return 'Adventurers are in there';
+      if (!exitOk(k)) return 'That would trap the party inside';
+    } else if (!Object.values(DIRS).some(d => G.rooms[key(c + d[0], r + d[1])])) return 'Dig next to a room you already have';
+    if (G.ess + (old ? refund(old) : 0) < digCost(k, type)) return 'Not enough essence';
+    return '';
+  }
+  function place(k, type) {
+    const no = canPlace(k, type); if (no) return no;
+    const old = G.rooms[k];
+    if (old) { G.ess += refund(old); G.gold += old.bait; }
+    G.ess -= digCost(k, type);
+    G.rooms[k] = mkRoom(type); G.rooms[k].busy = G.opened ? 6 : 0;
+    return '';
+  }
+  function remove(k) {
+    const r = G.rooms[k];
+    if (k === '4,0') return 'The entrance has to stay';
+    if (busyCell(k)) return 'Adventurers are in there';
+    if (!exitOk(k)) return 'That would trap the party inside';
+    G.ess += refund(r); G.gold += r.bait; delete G.rooms[k];
+    const [c, y] = un(k); for (const d in DIRS) delete G.walls[wallKey(c, y, d)];
+    return '';
+  }
+  function toggleWall(k, d) {
+    const [c, r] = un(k), w = wallKey(c, r, d);
+    if (G.walls[w]) { delete G.walls[w]; return ''; }
+    if (inside().some(p => p.to && ((p.at === k) || (p.to === k)))) return 'Someone is walking through';
+    G.walls[w] = 1;
+    if (!exitOk()) { delete G.walls[w]; return 'That would trap the party inside'; }
+    return '';
+  }
+  function repairCost(r) {
+    const d = ROOMS[r.type];
+    if (d.kind === 'trap') return (d.n - r.charges) * 3 * r.lvl;
+    if (d.kind === 'den') return r.mon.filter(m => m.hp <= 0).length * Math.ceil(d.cost * .3 / d.n) * r.lvl;
+    return 0;
+  }
+  function repair(k) {
+    const r = G.rooms[k], cost = repairCost(r);
+    if (!cost) return 'Nothing to restore';
+    if (busyCell(k)) return 'Adventurers are in there';
+    if (G.ess < cost) return 'Not enough essence';
+    G.ess -= cost; const d = ROOMS[r.type];
+    if (d.kind === 'trap') r.charges = d.n; else r.mon.forEach(m => { if (m.hp <= 0) m.hp = m.max; });
+    return '';
+  }
+  const upCost = r => 40 * r.lvl;
+  function upgrade(k) {
+    const r = G.rooms[k];
+    if (r.lvl >= 3) return 'Already at its best';
+    if (busyCell(k)) return 'Adventurers are in there';
+    if (G.gold < upCost(r)) return 'Not enough gold';
+    G.gold -= upCost(r); r.lvl++;
+    if (r.mon) r.mon.forEach(m => { m.max = monHp(r); if (m.hp > 0) m.hp = m.max; });
+    return '';
+  }
+  function setBait(k, delta) {
+    const r = G.rooms[k];
+    if (busyCell(k)) return 'Adventurers are in there';
+    const d = delta > 0 ? Math.min(delta, G.gold) : Math.max(delta, -r.bait);
+    if (!d) return delta > 0 ? 'No gold left' : 'Nothing to take back';
+    r.bait += d; G.gold -= d; return '';
+  }
+  const shown = () => Object.values(G.rooms).reduce((s, r) => s + r.bait, 0);
+  const interval = () => Math.max(26, 58 - shown() / 12 - G.fame / 5);
+
+  // ---------- who comes ----------
+  function person(lvl, cls) {
+    const c = CLASSES[cls], hp = Math.round(c.hp * (1 + .16 * (lvl - 1)));
+    const p = { id: ++G.pid, name: pick(FIRST) + ' ' + pick(LAST), cls, lvl, hp, max: hp, traits: [], mem: {}, escapes: 0, purse: 9 + Math.floor(rnd() * 8) + lvl * 5, poison: 0, hurt: {} };
+    if (rnd() < .6) p.traits.push(pick(Object.keys(TRAITS)));
+    if (rnd() < .14) { const v = pick(RIVALS); p.from = v.n; p.relic = pick(RELICS); if (!p.traits.includes(v.f)) p.traits.push(v.f); }
+    return p;
+  }
+  function makeParty(big) {
+    const base = 1 + G.fame / 28 + shown() / 350, size = big ? 5 : 2 + (rnd() < .3 + G.fame / 120) + (rnd() < G.fame / 110);
+    const m = [], cls = Object.keys(CLASSES);
+    if (G.known.length && rnd() < (big ? .8 : .45)) m.push(...G.known.splice(Math.floor(rnd() * G.known.length), 1));
+    while (m.length < size) {
+      let c = pick(cls); if (m.some(x => x.cls === c)) c = pick(cls);
+      m.push(person(Math.max(1, Math.floor(base + rnd() * .9 + (big ? .8 : 0))), c));
+    }
+    return { id: ++G.pid, name: big ? pick(BIG) : 'The ' + pick(PARTY), big: !!big, members: m, dead: [], start: m.length, eta: 0, wait: 0, visited: {}, loot: 0, deepest: 0, dmg: {}, wet: 0, fright: 0, calm: 0, relics: [], ess: 0, thought: '', thoughtT: 0 };
+  }
+  function fillQueue() {
+    while (G.queue.length < 3) {
+      let big = false;
+      if (!G.away) { G.bigIn--; if (G.bigIn <= 0) { big = true; G.bigIn = 6; } }
+      const p = makeParty(big); p.eta = interval(); G.queue.push(p);
+    }
+  }
+  const bigAhead = () => { const i = G.queue.findIndex(p => p.big); return i >= 0 ? i : G.queue.length + G.bigIn - 1; };
+
+  // ---------- a party inside ----------
+  const alive = p => p.members;
+  const has = (p, c) => p.members.find(m => m.cls === c);
+  const avg = (a, f) => a.reduce((s, x) => s + f(x), 0) / Math.max(1, a.length);
+  const greed = p => avg(p.members, m => m.traits.includes('greedy') ? 1.7 : m.cls === 'thief' ? 1.4 : 1);
+  const fears = (p, t) => p.members.some(m => m.traits.some(x => TRAITS[x].fears && TRAITS[x].fears.includes(t)));
+  const cap = p => p.members.reduce((s, m) => s + 22 + m.lvl * 8, 0);
+  const shiny = r => r && (r.bait > 0 || r.type === 'mimic' && r.mon.some(m => m.hp > 0));
+  const recall = (p, k) => p.members.find(m => m.mem[k] && m.mem[k] === G.rooms[k].type && HAZ[m.mem[k]]);
+  const byDark = k => nbs(k).some(n => G.rooms[n].type === 'dark');
+
+  function smells(p) { // unexplored treasure within two rooms
+    return !!route(p.at, () => true, k => p.visited[k] !== G.rooms[k].v && shiny(G.rooms[k]) && dist(k, p.at) <= 2);
+  }
+  const dist = (a, b) => { const [x, y] = un(a), [u, v] = un(b); return Math.abs(x - u) + Math.abs(y - v); };
+
+  function hurt(p, m, n, src) {
+    n = Math.max(1, Math.round(n)); n = Math.min(n, m.hp); m.hp -= n;
+    p.dmg[src] = (p.dmg[src] || 0) + n; m.hurt[src] = (m.hurt[src] || 0) + n;
+    pop(p.at, '-' + n, 'hurt');
+    if (m.hp <= 0) die(p, m, src);
+  }
+  function die(p, m, src) {
+    p.members.splice(p.members.indexOf(m), 1); p.dead.push({ name: m.name, cls: m.cls, by: src }); G.kills++;
+    const d = un(p.at)[1], e = 1 + Math.round(3 * Math.pow(d, 1.15) * (1 + .25 * (m.lvl - 1)));
+    G.ess += e; p.ess += e; G.gold += m.purse; p.calm = 0;
+    pop(p.at, `+${e} essence`, 'ess');
+    if (m.relic) { G.trophies.unshift({ relic: m.relic, who: m.name, from: m.from }); G.fame += 3; log(`${m.name} died carrying ${m.relic}, taken from ${m.from}. It’s yours now.`, 'good'); }
+    if (m.escapes) log(`${m.name} came back once too often. Killed on floor ${d + 1}.`, 'good');
+    if (p.members.length) say(p, pick([`${m.name.split(' ')[0]}! No!`, `We’ve lost ${m.name.split(' ')[0]}.`]));
+  }
+  function mood(p) {
+    const full = p.members.reduce((s, m) => s + m.max, 0), hp = p.members.reduce((s, m) => s + m.hp, 0);
+    const f = {
+      hurt: (1 - hp / full) * 1.0,
+      dead: p.dead.length / p.start * .7,
+      rich: Math.min(1, p.loot / cap(p)) * .6 / greed(p),
+      scared: p.fright,
+    };
+    const nerve = .55 + avg(p.members, m => m.traits.reduce((s, t) => s + (TRAITS[t].nerve || 0), 0) + (m.cls === 'barbarian' ? .1 : 0) + .02 * m.lvl) + (p.big ? .15 : 0) + p.calm + (smells(p) ? .2 * greed(p) : 0);
+    const fear = f.hurt + f.dead + f.rich + f.scared;
+    return { f, fear, nerve, why: Object.keys(f).sort((a, b) => f[b] - f[a])[0] };
+  }
+  const WHY = { hurt: ['We’re too hurt. Out, now!', 'too wounded to go on'], dead: ['This place is a grave. Go!', 'lost their nerve after a death'], rich: ['That’s enough gold. Let’s go.', 'happy with their haul'], scared: ['I hate it down here. Leaving!', 'too frightened to go on'], done: ['Nothing left to find. Home.', 'found nothing more to explore'], full: ['Bags are full. Out!', 'couldn’t carry any more'] };
+  function leave(p, why) { p.leaving = true; p.why = WHY[why][1]; say(p, WHY[why][0], 4); }
+
+  function arrive(p, k) {
+    p.at = k; p.to = null; p.k = 0;
+    const r = G.rooms[k], [, row] = un(k), known = p.visited[k] === r.v, d = ROOMS[r.type];
+    p.visited[k] = r.v; p.timer = known ? .15 : .9;
+    if (p.wet > 0 && r.type !== 'water') p.wet--;
+    for (const m of [...p.members]) if (m.poison > 0) { m.poison--; hurt(p, m, 2 + m.lvl * .5, 'spiders'); }
+    if (!p.members.length) return;
+    if (row + 1 > p.deepest) {
+      p.deepest = row + 1;
+      if (row > 0) { const f = mood(p).f, e = Math.round(p.members.length * Math.pow(row, .8) * (.15 + 2 * Math.min(1, f.hurt + f.dead + f.scared))); G.ess += e; p.ess += e; if (e) pop(k, `+${e} essence`, 'ess'); }
+    }
+    if (d.kind === 'den' && r.mon.some(m => m.hp > 0)) {
+      p.phase = 'fight'; p.round = 0; p.timer = .6;
+      if (r.type === 'mimic') say(p, p.leaving ? 'It’s still alive!' : 'Treasure! Wait, it has teeth!');
+      else say(p, r.type === 'lair' ? 'By the gods, look at the size of it.' : fears(p, r.type) ? 'Not these. Anything but these.' : pick(['Weapons out!', 'Company!', 'Here they come!']));
+      if (fears(p, r.type)) p.fright += .15;
+      if (r.type === 'mimic' || byDark(k)) monstersHit(p, r, r.type === 'mimic' ? 3 : 1);
+      return;
+    }
+    p.phase = 'think';
+    if (known) return;
+    if (r.type === 'water') { p.wet = 3; say(p, 'Ugh. Soaked through.'); }
+    if (r.type === 'dark') { p.fright += fears(p, 'dark') ? .22 : .08; say(p, fears(p, 'dark') ? 'I can’t see. I can’t see!' : 'Stay close. I can’t see a thing.'); }
+    if (r.type === 'camp') { p.calm = Math.min(.3, p.calm + .15); p.fright *= .5; p.members.forEach(m => { m.hp = Math.min(m.max, m.hp + Math.round(m.max * .22)); m.poison = 0; }); p.timer = 2; say(p, 'A moment’s rest. Then deeper.'); pop(k, 'rested', 'heal'); }
+    if (d.kind === 'trap') trap(p, r, k);
+    if (p.members.length) grab(p, r);
+  }
+  function trap(p, r, k) {
+    if (r.charges <= 0) return say(p, 'This one’s already sprung.');
+    const rem = recall(p, k), thief = has(p, 'thief'), dark = byDark(k);
+    if (rem) return say(p, `${rem.name.split(' ')[0]}: “I remember this one.”`);
+    r.charges--;
+    if (thief && !dark && rnd() < .5 + .06 * thief.lvl - .1 * r.lvl) { say(p, `${thief.name.split(' ')[0]} disarmed it.`); pop(k, 'disarmed', 'heal'); return; }
+    if (fears(p, r.type)) p.fright += .18;
+    const dmg = ROOMS[r.type].dmg * power(r);
+    say(p, dark ? 'Where did that come from?!' : r.type === 'shock' && p.wet ? 'The water! It’s in the water!' : pick(['Trap!', 'Get back!', 'Aagh!']));
+    fx.push({ k, burst: r.type });
+    if (r.type === 'spikes') hurt(p, has(p, 'knight') && rnd() < .5 ? has(p, 'knight') : pick(p.members), dmg * 1.3, 'spikes');
+    else { const x = p.wet ? (r.type === 'shock' ? 2 : .5) : 1; for (const m of [...p.members]) hurt(p, m, dmg * x, r.type); }
+  }
+  function grab(p, r) {
+    if (r.bait <= 0 || p.leaving && r.type === 'lair') return;
+    const n = Math.min(r.bait, cap(p) - p.loot);
+    if (n > 0) { r.bait -= n; p.loot += n; pop(p.at, `-${n} gold`, 'gold'); say(p, pick(['Look at it all!', 'We’re rich!', 'Take it, take it!'])); p.timer = 1.4; }
+  }
+  function monstersHit(p, r, x = 1) {
+    const d = ROOMS[r.type];
+    for (const m of r.mon) {
+      if (m.hp <= 0) continue;
+      for (let i = 0; i < (r.type === 'lair' ? 2 : 1) && p.members.length; i++) {
+        const kn = has(p, 'knight'), t = kn && rnd() < .45 ? kn : pick(p.members);
+        if (r.type === 'spiders') t.poison = Math.min(6, t.poison + 2);
+        hurt(p, t, d.atk * power(r) * x * (.75 + rnd() * .5), r.type);
+      }
+    }
+  }
+  function fight(p) {
+    const r = G.rooms[p.at], mult = m => (1 + .16 * (m.lvl - 1)) * (.75 + rnd() * .5);
+    p.round++;
+    for (const m of p.members) {
+      const up = r.mon.filter(x => x.hp > 0); if (!up.length) break;
+      let a = CLASSES[m.cls].atk * mult(m);
+      if (m.cls === 'cleric') {
+        if (r.type === 'crypt') a *= 3.5;
+        const w = [...p.members].sort((x, y) => x.hp / x.max - y.hp / y.max)[0]; w.hp = Math.min(w.max, w.hp + 3 + m.lvl);
+      }
+      if (m.cls === 'mage') up.forEach(x => x.hp -= a * (r.type === 'spiders' ? 1.2 : .6)); else pick(up).hp -= a;
+    }
+    r.mon.forEach(m => { if (m.hp < 0) m.hp = 0; });
+    if (r.mon.every(m => m.hp <= 0)) { p.phase = 'think'; p.timer = 1; say(p, pick(['Clear.', 'That’s the last of them.'])); if (r.type === 'lair') { G.fame += 6; log(`${p.name} beat your boss.`, 'bad'); } grab(p, r); return; }
+    monstersHit(p, r);
+    if (!p.members.length) return;
+    const md = mood(p);
+    if (p.round >= 2 && md.fear > md.nerve + .15 && rnd() < .6) { monstersHit(p, r, .6); if (p.members.length) { if (!p.leaving) leave(p, md.why === 'rich' ? 'hurt' : md.why); p.phase = 'think'; p.timer = .2; } return; }
+    p.timer = .7;
+  }
+  function think(p) {
+    if (!p.leaving) {
+      const m = mood(p);
+      if (p.loot >= cap(p)) leave(p, 'full'); else if (m.fear > m.nerve) leave(p, m.why);
+    }
+    if (!p.leaving) {
+      let best = null, bs = -1e9;
+      const fresh = k => p.visited[k] !== G.rooms[k].v;
+      for (const k of nbs(p.at)) {
+        if (!fresh(k)) continue;
+        const r = G.rooms[k]; let s = rnd() * 1.6;
+        if (shiny(r)) s += 3 * greed(p);
+        if (un(k)[1] > un(p.at)[1]) s += .8;
+        if (recall(p, k)) s -= 3;
+        if (r.type === 'camp') s += 2.5 * mood(p).f.hurt;
+        if (fears(p, r.type)) s -= 2;
+        if (ROOMS[r.type].kind === 'trap' && has(p, 'thief') && !byDark(k)) s -= 1;
+        if (s > bs) { bs = s; best = k; }
+      }
+      if (best) {
+        const r = G.rooms[best];
+        if (p.thoughtT < 1) { if (shiny(r)) say(p, 'Is that gold?'); else if (mood(p).fear > mood(p).nerve - .15) say(p, smells(p) ? 'We should go… but I can smell gold.' : 'One more room. Then we leave.'); }
+        return go(p, best);
+      }
+      const back = route(p.at, k => !fresh(k) || true, k => k !== p.at && fresh(k));
+      if (back && back.length) return go(p, back[0]);
+      leave(p, 'done');
+    }
+    if (p.at === '4,0') return escape(p);
+    const seen = route(p.at, k => k in p.visited, k => k === '4,0') || route(p.at, () => true, k => k === '4,0');
+    if (seen && seen.length) go(p, seen[0]); else p.timer = 1;
+  }
+  function go(p, k) { p.to = k; p.k = 0; p.phase = 'move'; }
+
+  function report(p, out) {
+    if (out && p.members.length) G.fame += p.loot / 25 + .5;
+    else G.fame += p.big ? 8 : 1.2;
+    G.reports.unshift({ name: p.name, big: p.big, out, deepest: p.deepest, dead: p.dead, lived: out ? p.members.map(m => m.name) : [], loot: p.loot, ess: p.ess, why: p.why, dmg: p.dmg });
+    G.reports.length = Math.min(G.reports.length, 25); G.fame = Math.min(100, G.fame);
+  }
+  function escape(p) {
+    log(`${p.name} got out from floor ${p.deepest}${p.loot ? ` with ${p.loot} gold` : ' with nothing'}: ${p.why}.`, p.loot ? 'bad' : '');
+    report(p, true);
+    for (const m of p.members) {
+      m.escapes++; m.lvl++; for (const k in p.visited) if (G.rooms[k]) m.mem[k] = G.rooms[k].type;
+      m.max = Math.round(CLASSES[m.cls].hp * (1 + .16 * (m.lvl - 1))); m.hp = m.max; m.poison = 0;
+      m.stole = (m.stole || 0) + Math.round(p.loot / p.members.length); m.purse += Math.round(p.loot / p.members.length * .4);
+      const w = Object.keys(m.hurt).sort((a, b) => m.hurt[b] - m.hurt[a])[0], f = { fire: 'fire', spiders: 'spiders', crypt: 'undead' }[w];
+      if (f && m.hurt[w] > m.max * .25 && !m.traits.includes(f)) m.traits.push(f);
+      m.hurt = {}; G.known.push(m);
+    }
+    if (G.known.length > 14) G.known.splice(0, G.known.length - 14);
+    p.gone = true;
+  }
+  function wiped(p) {
+    G.gold += p.loot; pop(p.at, p.loot ? `+${p.loot} gold back` : 'wiped out', 'gold');
+    log(`${p.name} never came out. Wiped out on floor ${un(p.at)[1] + 1}.`, 'good'); report(p, false); p.gone = true;
+  }
+
+  function step(dt) {
+    G.t += dt;
+    for (const k in G.rooms) {
+      const r = G.rooms[k];
+      if (r.busy > 0) r.busy = Math.max(0, r.busy - dt);
+      if (r.mon && !inside().some(p => p.at === k)) for (const m of r.mon) if (m.hp > 0 && m.hp < m.max) m.hp = Math.min(m.max, m.hp + m.max * .012 * dt);
+    }
+    if (G.opened) {
+      if (!G.away) G.ess += .12 * dt; // a trickle, so nobody gets stuck at zero
+      if (!G.gate) G.fame = Math.max(0, G.fame - .03 * dt);
+      const q = G.queue[0];
+      if (q && !(G.away && G.awayLeft <= 0)) {
+        q.eta -= dt;
+        if (q.eta <= 0) {
+          if (G.gate && !(G.rooms['4,0'].busy > 0)) { G.queue.shift(); G.awayLeft--; q.k = 0; G.parties.push(q); fillQueue(); if (q.big) log(`${q.name} are inside.`, 'bad'); arrive(q, '4,0'); }
+          else if ((q.wait += dt) > 14) { G.queue.shift(); G.fame = Math.max(0, G.fame - 2); G.known.push(...q.members.filter(m => m.escapes)); log(`${q.name} found the gate shut and went home. Word gets around.`); fillQueue(); }
+        }
+      }
+    }
+    for (const p of G.parties) {
+      p.thoughtT = Math.max(0, p.thoughtT - dt);
+      if (!p.members.length) { wiped(p); continue; }
+      if (p.phase === 'move') { p.k += dt / (p.leaving ? 1.0 : 1.35); if (p.k >= 1) arrive(p, p.to); }
+      else { p.timer -= dt; if (p.timer <= 0) p.phase === 'fight' ? fight(p) : think(p); }
+      if (!p.gone && !p.members.length) wiped(p);
+    }
+    G.parties = G.parties.filter(p => !p.gone);
+  }
+  function setGate(open) { G.gate = open; if (open) G.opened = true; }
+  function summon() { G.queue[0].eta = .01; G.opened = true; G.gate = true; }
+
+  // Away: at most four small parties, and the big raid waits its turn.
+  function goAway() {
+    const before = { gold: G.gold + shown(), ess: G.ess, n: G.reports.length ? G.reports[0] : null }, held = G.queue.filter(p => p.big);
+    G.queue = G.queue.filter(p => !p.big); G.away = true; G.awayLeft = 4; fillQueue();
+    const wasGate = G.gate; let t = 0;
+    while (t < 3000 && ((G.gate && G.awayLeft > 0) || G.parties.length)) { step(.05); t += .05; }
+    G.away = false; G.queue = [...held, ...G.queue].slice(0, 3); G.queue[0].eta = Math.max(G.queue[0].eta, 20);
+    const i = before.n ? G.reports.indexOf(before.n) : G.reports.length;
+    fx = [];
+    return { gate: wasGate, gold: G.gold + shown() - before.gold, ess: Math.round(G.ess - before.ess), runs: G.reports.slice(0, i < 0 ? 8 : i), held: held.length > 0, broken: Object.values(G.rooms).filter(r => repairCost(r) > 0).length };
+  }
+  return { COLS, ROWS, ROOMS, CLASSES, TRAITS, DIRS, key, un, wallKey, create, load: g => { G = g; fx = []; return G; }, step, place, canPlace, remove, repair, repairCost, upgrade, upCost, setBait, toggleWall, digCost, refund, setGate, summon, goAway, shown, bigAhead, mood, busyCell, takeFx: () => fx.splice(0), get G() { return G; } };
+})();
+
+</script>
+<script>
+const $ = i => document.getElementById(i), { ROOMS, CLASSES, TRAITS, un, key } = Sim;
+const SAVE = 'dungeon-demo-1', CW = 132, CH = 96;
+let G, tab = 'build', brush = null, sel = null, speed = 1, follow = null, down = false;
+try { const s = JSON.parse(localStorage.getItem(SAVE)); G = s && s.fmt === 1 ? Sim.load(s) : null; } catch { G = null; }
+const fresh = !G; if (!G) G = Sim.create(Date.now() % 1e9);
+const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(G)); } catch { /* private mode: play without saving */ } };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// ---------- camera ----------
+const cv = $('cv'), cx = cv.getContext('2d'); let W = 0, H = 0, D = 1;
+const cam = { x: CW * 4.5, y: 130, z: 1 };
+function size() { D = Math.min(3, devicePixelRatio || 1); const r = $('view').getBoundingClientRect(); W = r.width; H = r.height; cv.width = W * D; cv.height = H * D; }
+new ResizeObserver(size).observe($('view')); size();
+cam.z = Math.min(1.35, Math.max(.55, Math.min(W / (CW * 4.4), H / (CH * 4.9)))); cam.y = H / 2 / cam.z - Math.max(120, (W < 700 ? (H < 400 ? 92 : 122) : 0) / cam.z);
+const toW = (x, y) => [(x - W / 2) / cam.z + cam.x, (y - H / 2) / cam.z + cam.y], toS = (x, y) => [(x - cam.x) * cam.z + W / 2, (y - cam.y) * cam.z + H / 2];
+function clampCam() { cam.z = Math.min(2.4, Math.max(.3, cam.z)); cam.x = Math.min(CW * 10, Math.max(-CW, cam.x)); cam.y = Math.min(CH * 24, Math.max(-200, cam.y)); }
+function zoomAt(x, y, f) { const [a, b] = toW(x, y); cam.z *= f; clampCam(); const [c, d] = toW(x, y); cam.x += a - c; cam.y += b - d; clampCam(); }
+const ptr = new Map(); let moved = 0, pinch = 0;
+const at = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); if (!ptr.size) moved = 0; ptr.set(e.pointerId, at(e)); pinch = 0; });
+cv.addEventListener('pointermove', e => {
+  if (!ptr.has(e.pointerId)) return; const o = ptr.get(e.pointerId), n = at(e); ptr.set(e.pointerId, n);
+  if (ptr.size === 1) { moved += Math.hypot(n[0] - o[0], n[1] - o[1]); if (moved > 8) { follow = null; cam.x -= (n[0] - o[0]) / cam.z; cam.y -= (n[1] - o[1]) / cam.z; clampCam(); } }
+  else { moved = 99; const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, d / pinch); pinch = d; }
+});
+const up = e => { if (!ptr.delete(e.pointerId)) return; pinch = 0; if (e.type === 'pointerup' && moved <= 8 && !ptr.size) tap(...toW(...at(e))); };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+cv.addEventListener('wheel', e => { e.preventDefault(); follow = null; if (e.ctrlKey || e.metaKey) zoomAt(...at(e), Math.exp(-e.deltaY * .01)); else { cam.x += e.deltaX / cam.z; cam.y += e.deltaY / cam.z; clampCam(); } }, { passive: false });
+
+let toastT; function toast(t) { if (!t) return; $('toast').textContent = t; $('toast').style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => $('toast').style.opacity = 0, 1600); }
+function tap(x, y) {
+  const c = Math.floor(x / CW), r = Math.floor(y / CH), k = key(c, r);
+  if (y < 0 || c < 0 || c >= Sim.COLS || r >= Sim.ROWS) { sel = null; return ui(); }
+  if (tab === 'fix' && !sel) { if (G.rooms[k]) toast(Sim.repair(k)); }
+  else if (brush) { const no = Sim.place(k, brush); toast(no); if (!no && brush === 'lair') brush = null; }
+  else sel = G.rooms[k] ? k : null;
+  hot = null; ui(); save(); if (sel) $('body').scrollTop = 0;
+}
+
+// ---------- panel ----------
+const bar = (n, t) => `<div class="item"><b>${n}</b><br>${t}</div>`;
+const who = m => `${m.name}, level ${m.lvl} ${CLASSES[m.cls].name.toLowerCase()}`;
+const traits = p => [...new Set(p.members.flatMap(m => m.traits))].map(t => TRAITS[t].name);
+const SRC = { spikes: 'spikes', fire: 'fire', shock: 'shock', goblins: 'goblins', crypt: 'skeletons', spiders: 'spiders and poison', mimic: 'mimic', lair: 'the boss' };
+function runHtml(r) {
+  const d = Object.entries(r.dmg).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${SRC[k]} ${v}`).join(', ');
+  return `<div class="item"><b>${esc(r.name)}</b> <span class="${r.out ? 'bad' : 'good'}">${r.out ? 'got away' : 'wiped out'}</span><br>
+  Reached floor ${r.deepest}. ${r.dead.length ? `Killed ${r.dead.map(x => esc(x.name.split(' ')[0]) + ' (' + SRC[x.by] + ')').join(', ')}. ` : ''}${r.out ? `Left because they ${/^(too|happy)/.test(r.why) ? 'were ' : ''}${r.why}. ` : ''}
+  <br><span class="good">+${r.ess} essence</span>${r.out && r.loot ? ` <span class="bad">−${r.loot} gold</span>` : ''}<br><small class="dim">${d ? 'Damage: ' + d : 'Nothing hurt them'}</small></div>`;
+}
+function bodyHtml() {
+  if (sel && G.rooms[sel]) {
+    const r = G.rooms[sel], d = ROOMS[r.type], [c, y] = un(sel), rc = Sim.repairCost(r), inn = Sim.busyCell(sel);
+    let s = `<h2>${d.name} <span class="dim">floor ${y + 1}${d.kind === 'trap' || d.kind === 'den' ? `, level ${r.lvl}` : ''}</span></h2><p class="dim">${d.about}</p>`;
+    if (r.busy > 0) s += `<p>Being built. ${Math.ceil(r.busy)}s left.</p>`;
+    if (inn) s += `<p class="bad">Adventurers are in here, so it can’t be changed.</p>`;
+    if (d.kind === 'trap') s += `<p>${r.charges} of ${d.n} charges ready.</p>`;
+    if (d.kind === 'den') s += `<p>${r.mon.filter(m => m.hp > 0).length} of ${d.n} alive. The wounded heal by themselves.</p>`;
+    if (r.type === 'vault' || r.type === 'lair') s += `<p>Gold on show: <b class="gold">${r.bait}</b></p><div class="acts"><button data-a="bait" data-v="-25" ${r.bait && !inn ? '' : 'disabled'}>Take back 25</button><button data-a="bait" data-v="25" ${G.gold >= 1 && !inn ? '' : 'disabled'}>Add 25 gold</button></div>`;
+    s += '<div class="acts">';
+    if (d.kind === 'trap' || d.kind === 'den') s += `<button data-a="fix" ${rc && !inn && G.ess >= rc ? '' : 'disabled'}>${d.kind === 'trap' ? 'Rearm' : 'Revive'}${rc ? ` (${rc} essence)` : ''}</button><button data-a="up" ${r.lvl < 3 && !inn && G.gold >= Sim.upCost(r) ? '' : 'disabled'}>${r.lvl < 3 ? `Upgrade (${Sim.upCost(r)} gold)` : 'Best level'}</button>`;
+    if (sel !== '4,0') s += `<button data-a="swap" ${inn ? 'disabled' : ''}>Change room</button><button data-a="rm" ${inn ? 'disabled' : ''}>Fill in (+${Sim.refund(r)})</button>`;
+    s += '</div><b>Doors</b><div class="doors">';
+    for (const [q, n] of [['N', 'Up'], ['S', 'Down'], ['W', 'Left'], ['E', 'Right']]) { const o = Sim.DIRS[q], has = G.rooms[key(c + o[0], y + o[1])], shut = G.walls[Sim.wallKey(c, y, q)]; s += `<button data-a="door" data-v="${q}" ${has ? '' : 'disabled'}>${n}<br><small>${has ? shut ? 'sealed' : 'open' : 'rock'}</small></button>`; }
+    return s + '</div><button data-a="close">Done</button>';
+  }
+  if (tab === 'build') return `<p class="dim">${brush ? `<b style="color:var(--ink)">${ROOMS[brush].name}.</b> ${ROOMS[brush].about} Tap a lit square to place it.` : 'Pick a room, then tap where it goes. Tap a room you’ve built to change it.'}</p>${brush ? '<button data-a="nobrush" style="margin-bottom:8px">Stop placing</button>' : ''}<div class="pal">${Object.entries(ROOMS).map(([t, d]) => `<button data-a="brush" data-v="${t}" class="${brush === t ? 'on' : ''}"><canvas data-t="${t}" width="120" height="90"></canvas><span>${d.name}</span><small>${d.cost} essence</small></button>`).join('')}</div>`;
+  if (tab === 'fix') {
+    const l = Object.entries(G.rooms).map(([k, r]) => [k, r, Sim.repairCost(r)]).filter(x => x[2]), t = l.reduce((s, x) => s + x[2], 0);
+    return `<p class="dim">Traps and monsters stay spent until you restore them. Tap a room in the dungeon, or choose here.</p>${l.length ? `<p>Restoring everything would cost <b class="good">${t}</b> essence. You have ${Math.floor(G.ess)}.</p>` : '<p>Everything is ready.</p>'}<div class="acts">${l.map(([k, r, c]) => `<button class="w" data-a="fixk" data-v="${k}" ${G.ess >= c && !Sim.busyCell(k) ? '' : 'disabled'}>${ROOMS[r.type].name}, floor ${un(k)[1] + 1} (${c} essence)</button>`).join('')}</div>`;
+  }
+  if (tab === 'who') {
+    let s = '<h2>On the road</h2>' + G.queue.map(p => bar(esc(p.name) + (p.big ? ' <span class="bad">big raid</span>' : ''), p.members.map(m => esc(who(m)) + (m.traits.length ? ` <span class="dim">(${m.traits.map(t => TRAITS[t].name).join(', ')})</span>` : '') + (m.escapes ? ` <span class="bad">escaped you ${m.escapes === 1 ? 'once' : m.escapes + ' times'}, remembers your rooms</span>` : '') + (m.from ? ` <span class="gold">fled ${m.from} with ${m.relic}</span>` : '')).join('<br>'))).join('');
+    s += '<h2 style="margin-top:14px">Got away</h2>' + (G.known.length ? [...G.known].reverse().map(m => bar(esc(who(m)), `Escaped ${m.escapes === 1 ? 'once' : m.escapes + ' times'}, took ${m.stole || 0} gold. Remembers ${Object.keys(m.mem).filter(k => G.rooms[k] && G.rooms[k].type === m.mem[k]).length} rooms you haven’t changed${m.traits.length ? '. Now ' + m.traits.map(t => TRAITS[t].name).join(', ') : ''}.`)).join('') : '<p class="dim">Nobody yet. Survivors come back stronger, and they avoid the traps they remember unless you move them.</p>');
+    if (G.trophies.length) s += '<h2 style="margin-top:14px">Trophies</h2>' + G.trophies.map(t => bar(esc(t.relic), `Taken from ${esc(t.who)}, who had fled ${esc(t.from)}.`)).join('');
+    return s;
+  }
+  return (G.reports.length ? '<h2>Past parties</h2>' + G.reports.slice(0, 10).map(runHtml).join('') : '<p class="dim">Each party’s story shows up here once they leave or die.</p>') + (G.log.length ? '<h2 style="margin-top:14px">News</h2>' + G.log.slice(0, 20).map(l => `<div class="item ${l.c}">${esc(l.t)}</div>`).join('') : '');
+}
+const last = {};
+const put = (id, h) => { if (last[id] !== h) { last[id] = h; $(id).innerHTML = h; return true; } };
+function ui() {
+  $('sG').textContent = Math.floor(G.gold); $('sB').textContent = Sim.shown(); $('sE').textContent = Math.floor(G.ess); $('sF').textContent = Math.floor(G.fame);
+  $('gate').textContent = G.gate ? 'Close gate' : 'Open gate'; $('gate').className = G.gate ? '' : 'on';
+  $('speed').textContent = speed ? speed + '×' : 'Paused';
+  const q = G.queue[0], n = Sim.bigAhead();
+  put('next', `<b class="${q.big ? 'big' : ''}">${esc(q.name)}</b> ${!G.opened ? 'at your gate' : q.eta > 0 ? 'in ' + Math.ceil(q.eta) + 's' : 'at the gate'}<div class="d">${q.members.map(m => CLASSES[m.cls].name).join(', ')}</div><div class="d t">${traits(q).join(', ') || 'no known weakness'}</div><div class="d ${n ? '' : 'big'}">${n ? `Big raid: ${n} ${n > 1 ? 'parties' : 'party'} before it` : 'This is the big raid'}</div>`);
+  put('in', G.parties.map(p => { const a = p.members.reduce((s, m) => s + m.hp, 0), b = p.members.reduce((s, m) => s + m.max, 0) || 1; return `<button data-a="follow" data-v="${p.id}">${esc(p.name)}<br><small>${p.leaving ? 'leaving' : 'floor ' + (un(p.at)[1] + 1)}${p.loot ? `, ${p.loot} gold` : ''}</small><i><u style="width:${Math.round(a / b * 50) * 2}%"></u></i></button>`; }).join(''));
+  if (down) return; // never swap a button out from under a finger
+  const broken = Object.values(G.rooms).filter(r => Sim.repairCost(r)).length;
+  put('tabs', [['build', 'Build'], ['fix', 'Restore' + (broken ? ` ${broken}` : '')], ['who', 'Visitors'], ['news', 'Results']].map(([t, l]) => `<button data-a="tab" data-v="${t}" class="${tab === t && !sel ? 'on' : ''}">${l}</button>`).join(''));
+  if (put('body', bodyHtml())) $('body').querySelectorAll('canvas').forEach(c => { const x = c.getContext('2d'); x.scale(120 / CW, 90 / CH); drawRoom(x, 0, 0, icon[c.dataset.t], 1); });
+}
+addEventListener('pointerdown', () => down = true, true); for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => setTimeout(() => down = false, 60), true);
+
+function modal(h) { $('card').innerHTML = h; $('modal').classList.add('show'); const b = $('card').querySelector('button'); if (b) b.focus(); }
+const shut = () => $('modal').classList.remove('show');
+const intro = () => modal(`<h1>Keep them one room too long</h1><p>Adventurers come for your gold and leave when they’re scared. Tempt them deeper.</p><ul><li><b>Put gold on show</b> in treasure rooms. More gold brings more, stronger parties. Anyone who escapes keeps what they took.</li><li><b>Depth pays.</b> Hurt, frightened parties that go deeper earn you the most essence. Killing them at the door earns almost nothing.</li><li><b>Nothing resets.</b> Traps stay sprung and dead monsters stay dead until you restore them.</li><li><b>Order matters.</b> Try flooded room, then shock.</li></ul><p class="dim">Drag to look around. Scroll or pinch to move and zoom.</p><button class="on" data-a="shut">Start building</button>`);
+const menu = () => modal(`<h1>Menu</h1><div class="acts"><button class="w" data-a="away">Leave for the night</button><button class="w" data-a="intro">How it works</button><button class="w" data-a="new">New dungeon, starter rooms</button><button class="w" data-a="newempty">New dungeon, empty rock</button><button class="w" data-a="summon">Testing: send the next party now</button><button class="w" data-a="rich">Testing: add 500 gold and essence</button></div><button class="on" data-a="shut">Back to the dungeon</button>`);
+function away() {
+  if (!G.gate && !G.parties.length) return toast('Open the gate first, or nobody will come'), shut();
+  const a = Sim.goAway(), sg = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n); save(); hot = null;
+  modal(`<h1>While you were away</h1><p>${a.runs.length} ${a.runs.length === 1 ? 'party' : 'parties'} came. <b class="gold">${sg(Math.round(a.gold))} gold</b>, <b class="good">${sg(a.ess)} essence</b>.${a.broken ? ` ${a.broken} ${a.broken > 1 ? 'rooms need' : 'room needs'} restoring.` : ''}${a.held ? ' The big raid waited for you.' : ''}</p>${a.runs.map(runHtml).join('')}<p class="dim">However long you’re gone, at most four small parties arrive. Anyone already inside finishes their run.</p><button class="on" data-a="shut">Back to work</button>`);
+}
+function restart(empty) { G = Sim.create(Date.now() % 1e9, empty); if (empty) { G.ess = 280; } sel = brush = follow = null; tab = 'build'; hot = null; pops.length = 0; save(); shut(); }
+const ACT = {
+  gate() { Sim.setGate(!G.gate); if (!speed) speed = 1; }, speed() { speed = { 1: 2, 2: 4, 4: 0, 0: 1 }[speed]; }, menu, intro, shut, away,
+  tab(v) { tab = v; sel = null; if (v !== 'build') brush = null; $('body').scrollTop = 0; }, brush(v) { brush = brush === v ? null : v; sel = null; $('body').scrollTop = 0; }, nobrush() { brush = null; },
+  bait(v) { toast(Sim.setBait(sel, +v)); }, fix() { toast(Sim.repair(sel)); }, fixk(v) { toast(Sim.repair(v)); }, up() { toast(Sim.upgrade(sel)); },
+  rm() { const e = Sim.remove(sel); toast(e); if (!e) sel = null; }, swap() { sel = null; tab = 'build'; toast('Pick a room, then tap the one to replace'); }, door(v) { toast(Sim.toggleWall(sel, v)); }, close() { sel = null; },
+  follow(v) { follow = +v; }, new() { restart(false); }, newempty() { restart(true); }, summon() { Sim.summon(); speed = speed || 1; shut(); }, rich() { G.gold += 500; G.ess += 500; shut(); },
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; down = false; ACT[b.dataset.a](b.dataset.v); hot = null; ui(); save(); });
+addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey) return; if (e.key === 'Escape') { if ($('modal').classList.contains('show')) shut(); else { brush = null; sel = null; } } else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); speed = speed ? 0 : 1; } else if (e.key === 't') ACT.summon(); else return; ui(); });
+
+// ---------- drawing ----------
+const R = (x, a, b, w, h, c) => { x.fillStyle = c; x.fillRect(a, b, w, h); };
+const P = (x, c, ...p) => { x.fillStyle = c; x.beginPath(); for (let i = 0; i < p.length; i += 2) x.lineTo(p[i], p[i + 1]); x.fill(); };
+const C = (x, a, b, r, c) => { x.fillStyle = c; x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); };
+const WALL = { hall: '#6d7f7c', spikes: '#7d8088', fire: '#8a5f4d', shock: '#5e7090', water: '#4d7f8c', dark: '#20242e', goblins: '#6f8056', crypt: '#777287', spiders: '#5b5568', mimic: '#8d7650', vault: '#8d7650', camp: '#93705a', lair: '#7a4348' };
+const icon = Object.fromEntries(Object.keys(ROOMS).map(t => [t, { type: t, lvl: 1, busy: 0, bait: t === 'vault' ? 75 : 0, charges: ROOMS[t].n, mon: ROOMS[t].kind === 'den' ? Array.from({ length: ROOMS[t].n }, () => ({ hp: 1, max: 1 })) : null }]));
+function chest(x, a, b, s, open) { R(x, a - 13 * s, b - 12 * s, 26 * s, 12 * s, '#6b3f22'); R(x, a - 14 * s, b - (open ? 23 : 19) * s, 28 * s, 7 * s, '#8a5530'); R(x, a - 2 * s, b - 12 * s, 4 * s, 5 * s, '#f2c14e'); }
+function monster(x, type, a, b, t, i) { // (a, b) is where its feet are
+  const y = b + Math.sin(t * 3 + i * 2) * 1.2;
+  if (type === 'goblin') { P(x, '#4c7a34', a - 6, b, a + 6, b, a + 4, y - 13, a - 4, y - 13); C(x, a, y - 17, 6, '#79b04d'); P(x, '#79b04d', a - 5, y - 19, a - 13, y - 22, a - 5, y - 15); P(x, '#79b04d', a + 5, y - 19, a + 13, y - 22, a + 5, y - 15); R(x, a - 4, y - 19, 2, 2, '#fff3a0'); R(x, a, y - 19, 2, 2, '#fff3a0'); R(x, a - 11, y - 12, 2, 12, '#c9ced0'); }
+  if (type === 'skeleton') { R(x, a - 1.5, y - 20, 3, 14, '#dfe0d2'); for (let j = 0; j < 3; j++) R(x, a - 5, y - 19 + j * 4, 10, 2, '#dfe0d2'); R(x, a - 4, b - 7, 2.5, 7, '#dfe0d2'); R(x, a + 2, b - 7, 2.5, 7, '#dfe0d2'); C(x, a, y - 26, 6, '#eceddf'); R(x, a - 4, y - 28, 3, 3, '#2b2633'); R(x, a + 1, y - 28, 3, 3, '#2b2633'); R(x, a - 11, y - 26, 2, 22, '#a7b0b5'); }
+  if (type === 'spider') { x.strokeStyle = '#241d2b'; x.lineWidth = 1.6; for (let j = -1; j < 2; j++) { x.beginPath(); x.moveTo(a - 11, b); x.lineTo(a - 7, y - 10 + j * 2); x.lineTo(a, y - 5); x.lineTo(a + 7, y - 10 + j * 2); x.lineTo(a + 11 - j * 2, b); x.stroke(); } C(x, a + 2, y - 7, 6, '#2e2538'); C(x, a - 5, y - 5, 3.6, '#2e2538'); R(x, a - 7, y - 6, 2, 2, '#ff6d5a'); }
+  if (type === 'mimic') { chest(x, a, b, 1.15, true); P(x, '#fff', a - 14, b - 19, a - 10, b - 13, a - 6, b - 19, a - 2, b - 13, a + 2, b - 19, a + 6, b - 13, a + 10, b - 19); }
+  if (type === 'boss') { P(x, '#9c3f3c', a - 24, b, a + 24, b, a + 19, y - 38, a - 19, y - 38); P(x, '#c98d63', a - 12, b - 2, a + 12, b - 2, a + 9, y - 28, a - 9, y - 28); C(x, a, y - 45, 14, '#b34a45'); P(x, '#efe2c0', a - 12, y - 51, a - 24, y - 66, a - 6, y - 57); P(x, '#efe2c0', a + 12, y - 51, a + 24, y - 66, a + 6, y - 57); R(x, a - 8, y - 48, 5, 4, '#ffe169'); R(x, a + 3, y - 48, 5, 4, '#ffe169'); R(x, a - 7, y - 38, 14, 3, '#3a1518'); R(x, a - 32, y - 40, 9, 32, '#9c3f3c'); R(x, a - 36, y - 56, 6, 40, '#5b4632'); C(x, a - 33, y - 58, 9, '#7b6148'); }
+}
+function drawRoom(x, a, b, r, t) {
+  const y = b + CH - 12, d = ROOMS[r.type], w = WALL[r.type];
+  R(x, a + 3, b + 3, CW - 6, CH - 6, w);
+  x.globalAlpha = .13; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if ((i * 5 + j * 3) % 4 < 2) R(x, a + 8 + i * 31 + (j % 2) * 9, b + 9 + j * 18, 20, 10, i % 2 ? '#fff' : '#000'); x.globalAlpha = 1;
+  R(x, a + 3, y, CW - 6, 9, '#3b3f42'); R(x, a + 3, y, CW - 6, 2, '#ffffff30');
+  const m = a + CW / 2, ready = d.kind !== 'trap' || r.charges > 0;
+  if (r.type === 'hall') { R(x, m - 2, b + 26, 4, 14, '#5a3c22'); P(x, '#ffb84d', m - 5, b + 27, m, b + 13 + Math.sin(t * 9) * 2, m + 5, b + 27); }
+  if (r.type === 'spikes') for (let i = 0; i < 9; i++) { const s = ready ? 15 : 4; P(x, ready ? '#dfe6ea' : '#8d9498', a + 23 + i * 10, y, a + 28 + i * 10, y - s, a + 33 + i * 10, y); }
+  if (r.type === 'fire') for (const o of [-34, 0, 34]) { R(x, m + o - 7, y - 5, 14, 5, '#2f2624'); if (ready) { const f = 17 + Math.sin(t * 8 + o) * 4; P(x, '#ff7b36', m + o - 6, y - 5, m + o, y - 5 - f * 1.4, m + o + 6, y - 5); P(x, '#ffd45e', m + o - 3, y - 5, m + o, y - 5 - f * .8, m + o + 3, y - 5); } }
+  if (r.type === 'shock') { R(x, a + 24, y - 4, CW - 48, 4, ready ? '#d9b04c' : '#6b6f74'); for (const o of [-40, 40]) { R(x, m + o - 3, y - 40, 6, 36, '#3c4557'); C(x, m + o, y - 42, 7, ready ? '#c9e8ff' : '#6b7684'); } if (ready) { x.strokeStyle = '#e6f6ff'; x.lineWidth = 2; x.beginPath(); for (let i = 0; i <= 8; i++) x.lineTo(m - 40 + i * 10, y - 42 + (i % 8 ? Math.sin(t * 14 + i * 2.4) * 7 : 0)); x.stroke(); } }
+  if (r.type === 'water') { x.globalAlpha = .75; x.fillStyle = '#6fd0e0'; x.beginPath(); x.moveTo(a + 3, y); for (let i = 0; i <= 12; i++) x.lineTo(a + 3 + i * (CW - 6) / 12, y - 17 + Math.sin(t * 2 + i) * 2); x.lineTo(a + CW - 3, y); x.fill(); x.globalAlpha = 1; }
+  if (r.type === 'dark') for (let i = 0; i < 3; i++) if (Math.sin(t * .8 + i * 2) > -.7) { const q = a + 34 + i * 30, z = b + 32 + (i % 2) * 16; R(x, q, z, 4, 3, '#cfd66b'); R(x, q + 8, z, 4, 3, '#cfd66b'); }
+  if (r.type === 'vault') { chest(x, m, y, 1.3, r.bait > 0); const n = Math.min(26, Math.ceil(r.bait / 5)); for (let i = 0; i < n; i++) C(x, m - 36 + (i * 29 % 74), y - 3 - (i % 3) * 3, 3.4, i % 2 ? '#f2c14e' : '#ffdc80'); }
+  if (r.type === 'camp') { P(x, '#54708a', m + 14, y, m + 34, y - 30, m + 52, y); P(x, '#26333f', m + 27, y, m + 34, y - 19, m + 41, y); R(x, m - 21, y - 4, 22, 4, '#5a3c22'); P(x, '#ff9440', m - 17, y - 4, m - 10, y - 21 + Math.sin(t * 9) * 3, m - 3, y - 4); }
+  if (r.type === 'goblins') { P(x, '#8f6a3e', a + 86, y, a + 108, y - 40, a + 126, y); R(x, a + 16, b + 14, 16, 22, '#a03f35'); }
+  if (r.type === 'crypt') { R(x, a + 90, y - 30, 26, 30, '#5a566a'); R(x, a + 94, y - 26, 18, 3, '#8d88a0'); C(x, a + 103, y - 30, 13, '#5a566a'); }
+  if (r.type === 'spiders') { x.strokeStyle = '#d5d2df70'; x.lineWidth = 1; for (let i = 1; i < 5; i++) { x.beginPath(); x.moveTo(a + CW - 4, b + 4 + i * 14); x.quadraticCurveTo(a + CW - 8 - i * 6, b + 8 + i * 6, a + CW - 4 - i * 14, b + 4); x.stroke(); } }
+  if (r.type === 'lair') { P(x, '#4e2529', m - 6, y, m - 6, y - 62, m + 52, y - 62, m + 52, y); for (let i = 0; i < Math.min(22, r.bait / 5); i++) C(x, a + 60 + (i * 31 % 62), y - 2 - (i % 2) * 3, 3.2, '#f2c14e'); }
+  if (r.mon) { const l = r.mon.filter(q => q.hp > 0), g = d.n > 3 ? 16 : 20; l.forEach((q, i) => { const px = d.n === 1 ? a + CW * .68 : a + CW - 22 - i * g; monster(x, d.mon, px, y, t, i); if (q.hp < q.max) { R(x, px - 9, y + 3, 18, 3, '#2a1518'); R(x, px - 9, y + 3, 18 * q.hp / q.max, 3, '#a4d65e'); } }); if (!l.length) for (let i = 0; i < 3; i++) R(x, a + 74 + i * 14, y - 3, 9, 3, '#d9d5c4'); }
+  for (let i = 1; i < r.lvl; i++) P(x, '#f2c14e', a + 4 + i * 11, b + 8, a + 9 + i * 11, b + 16, a - 1 + i * 11, b + 16);
+}
+const CLOTH = { knight: '#b9c6d0', thief: '#4a5d52', cleric: '#f0ead8', mage: '#5b6fd0', barbarian: '#c77a45' };
+function hero(x, m, a, b, t, i, walk, dir) {
+  const y = b - (walk ? Math.abs(Math.sin(t * 9 + i)) * 3 : 0), c = CLOTH[m.cls], l = walk ? Math.sin(t * 9 + i) * 3 : 0;
+  R(x, a - 4 + l, b - 6, 3, 6, '#2b2f33'); R(x, a + 1 - l, b - 6, 3, 6, '#2b2f33');
+  P(x, c, a - 6, y - 5, a + 6, y - 5, a + 5, y - 18, a - 5, y - 18); C(x, a, y - 22, 5, '#e8b98f');
+  if (m.cls === 'knight') { R(x, a - 5, y - 28, 10, 6, '#93a2ae'); R(x, a + 5 * dir - 2, y - 17, 5, 11, '#b8453e'); }
+  if (m.cls === 'thief') P(x, '#36463d', a - 6, y - 20, a, y - 30, a + 6, y - 20);
+  if (m.cls === 'cleric') { R(x, a - 1, y - 16, 2, 9, '#d9a63a'); R(x, a - 3, y - 14, 6, 2, '#d9a63a'); R(x, a - 5, y - 27, 10, 3, '#d9a63a'); }
+  if (m.cls === 'mage') { P(x, '#4456ae', a - 8, y - 24, a + 1, y - 39, a + 8, y - 24); R(x, a + 7 * dir, y - 30, 2, 28, '#7b5a38'); C(x, a + 7 * dir + 1, y - 31, 3, '#9ff0ff'); }
+  if (m.cls === 'barbarian') { R(x, a - 6, y - 27, 12, 4, '#7a3f1e'); R(x, a + 7 * dir, y - 26, 2, 22, '#6b4a2d'); P(x, '#d5dde1', a + 7 * dir, y - 27, a + 14 * dir, y - 30, a + 14 * dir, y - 18, a + 7 * dir, y - 20); }
+  if (m.hp < m.max) { R(x, a - 6, b + 3, 12, 3, '#2a1518'); R(x, a - 6, b + 3, 12 * m.hp / m.max, 3, m.poison ? '#a86be0' : '#ff7d6b'); }
+}
+const LX = CW * .16; // ladders stand near the left wall
+function spot(p) { // world position of a party's feet
+  const [c, r] = un(p.at), home = [c * CW + CW * .34, r * CH + CH - 12];
+  if (!p.to) return { x: home[0], y: home[1], walk: false, dir: 1 };
+  const [c2, r2] = un(p.to), k = Math.min(1, p.k), tx = c2 * CW + CW * .34, ty = r2 * CH + CH - 12;
+  if (r === r2) return { x: home[0] + (tx - home[0]) * k, y: home[1], walk: true, dir: c2 > c ? 1 : -1 };
+  const lx = c * CW + LX; if (k < .25) return { x: home[0] + (lx - home[0]) * k * 4, y: home[1], walk: true, dir: -1 };
+  if (k < .75) return { x: lx, y: home[1] + (ty - home[1]) * (k - .25) * 2, walk: true, dir: 1, climb: true };
+  return { x: lx + (tx - lx) * (k - .75) * 4, y: ty, walk: true, dir: 1 };
+}
+const pops = []; let bursts = [], hot = null, hotT = 0;
+function bubble(t, x, y) {
+  cx.font = '600 13px "Avenir Next","Segoe UI",system-ui,sans-serif'; const w = cx.measureText(t).width + 16; x = Math.max(w / 2 + 6, Math.min(W - w / 2 - 6, x));
+  cx.fillStyle = '#f7f6ec'; cx.beginPath(); cx.roundRect(x - w / 2, y - 26, w, 23, 7); cx.fill(); P(cx, '#f7f6ec', x - 5, y - 4, x + 5, y - 4, x, y + 3); cx.fillStyle = '#1b262b'; cx.textAlign = 'center'; cx.fillText(t, x, y - 10);
+}
+function draw(t, dt) {
+  if (follow) { const p = G.parties.find(q => q.id === follow); if (p) { const s = spot(p); cam.x += (s.x - cam.x) * .06; cam.y += (s.y - 40 - cam.y) * .06; clampCam(); } else follow = null; }
+  cx.setTransform(D, 0, 0, D, 0, 0); R(cx, 0, 0, W, H, '#1c2a31');
+  cx.setTransform(D * cam.z, 0, 0, D * cam.z, D * (W / 2 - cam.x * cam.z), D * (H / 2 - cam.y * cam.z));
+  const [x0, y0] = toW(0, 0), [x1, y1] = toW(W, H);
+  if (y0 < 0) { // the surface
+    const g = cx.createLinearGradient(0, -420, 0, 0); g.addColorStop(0, '#27465a'); g.addColorStop(.6, '#7a8f8a'); g.addColorStop(1, '#e0b483'); cx.fillStyle = g; cx.fillRect(x0, y0, x1 - x0, -y0);
+    for (let i = Math.floor(x0 / 90) - 1; i < x1 / 90 + 1; i++) { const h = 40 + ((i * 37 % 50) + 50) % 50; P(cx, '#3e5a56', i * 90, 0, i * 90 + 45, -h - 30, i * 90 + 90, 0); }
+    R(cx, x0, -10, x1 - x0, 10, '#5b6b43');
+    const gx = CW * 4.5; R(cx, gx - 44, -76, 16, 76, '#4a5358'); R(cx, gx + 28, -76, 16, 76, '#4a5358'); R(cx, gx - 50, -88, 100, 16, '#5d686d'); R(cx, gx - 28, -72, 56, 72, '#12191d');
+    if (!G.gate) for (let i = 0; i < 6; i++) R(cx, gx - 26 + i * 10, -72, 3, 72, '#9aa5a9'); if (!G.gate) for (let i = 0; i < 3; i++) R(cx, gx - 28, -62 + i * 22, 56, 3, '#9aa5a9');
+    const q = G.queue[0], far = Math.max(0, q.eta) * 17, wx = gx - 58 - far; q.members.forEach((m, i) => hero(cx, m, wx - i * 15, -10, t, i, G.opened && q.eta > 0 && speed, 1));
+  }
+  // rock
+  for (let r = Math.max(0, Math.floor(y0 / CH)); r <= Math.min(Sim.ROWS - 1, y1 / CH); r++) for (let c = 0; c < Sim.COLS; c++) {
+    const k = key(c, r), a = c * CW, b = r * CH; if (a > x1 || a + CW < x0) continue;
+    const m = G.rooms[k];
+    if (!m) { R(cx, a, b, CW, CH, (c + r) % 2 ? '#26363d' : '#24333a'); for (let i = 0; i < 3; i++) R(cx, a + (c * 47 + r * 31 + i * 43) % 104 + 8, b + (c * 29 + r * 53 + i * 37) % 74 + 8, 13 - i * 3, 5, '#304249'); continue; }
+    R(cx, a, b, CW, CH, '#121b20'); drawRoom(cx, a, b, m, t);
+    if (m.busy > 0) { R(cx, a + 3, b + 3, CW - 6, CH - 6, '#121b20b0'); for (let i = 0; i < 4; i++) R(cx, a + 14 + i * 32, b + 6, 4, CH - 14, '#a9804f'); R(cx, a + 8, b + 40, CW - 16, 5, '#a9804f'); }
+  }
+  // doorways and ladders, over the rooms
+  for (const k in G.rooms) { const [c, r] = un(k), a = c * CW, b = r * CH;
+    if (G.rooms[key(c + 1, r)]) { if (!G.walls[`${k},E`]) R(cx, a + CW - 4, b + CH - 54, 8, 42, '#8b8f88'); else for (let i = 0; i < 3; i++) R(cx, a + CW - 4, b + CH - 52 + i * 14, 8, 11, '#a5564b'); }
+    if (G.rooms[key(c, r + 1)]) { const l = a + LX; if (!G.walls[`${k},S`]) { R(cx, l - 9, b + CH - 12, 18, 16, '#161f24'); R(cx, l - 9, b + CH - 14, 3, CH - 0, '#b58a55'); R(cx, l + 6, b + CH - 14, 3, CH - 0, '#b58a55'); for (let i = 0; i < 9; i++) R(cx, l - 7, b + CH - 8 + i * 10, 14, 2.5, '#b58a55'); } else R(cx, l - 14, b + CH - 5, 28, 9, '#a5564b'); }
+    if (k === '4,0') { R(cx, a + CW / 2 - 28, b - 2, 56, 6, '#12191d'); }
+  }
+  // where the chosen room could go
+  if (brush) { if (!hot || t - hotT > .4) { hotT = t; hot = []; for (let r = 0; r < Sim.ROWS; r++) for (let c = 0; c < Sim.COLS; c++) if (!Sim.canPlace(key(c, r), brush)) hot.push([c, r]); } cx.lineWidth = 3; cx.strokeStyle = '#d9f27e'; for (const [c, r] of hot) { cx.globalAlpha = G.rooms[key(c, r)] ? .45 : .95; if (!G.rooms[key(c, r)]) R(cx, c * CW + 5, r * CH + 5, CW - 10, CH - 10, '#d9f27e22'); cx.strokeRect(c * CW + 5, r * CH + 5, CW - 10, CH - 10); } cx.globalAlpha = 1; }
+  if (tab === 'fix' && !sel) for (const k in G.rooms) if (Sim.repairCost(G.rooms[k])) { const [c, r] = un(k); cx.lineWidth = 3; cx.strokeStyle = '#7fe0c3'; cx.strokeRect(c * CW + 5, r * CH + 5, CW - 10, CH - 10); }
+  if (sel) { const [c, r] = un(sel); cx.lineWidth = 4; cx.strokeStyle = '#fff'; cx.strokeRect(c * CW + 2, r * CH + 2, CW - 4, CH - 4); }
+  bursts = bursts.filter(f => (f.a -= dt) > 0); for (const f of bursts) { const [c, r] = un(f.k); cx.globalAlpha = f.a * 1.4; R(cx, c * CW + 3, r * CH + 3, CW - 6, CH - 15, { fire: '#ff8a3c', shock: '#d8f1ff', spikes: '#ff7d6b' }[f.burst]); cx.globalAlpha = 1; }
+  for (const p of G.parties) { const s = spot(p); p.members.forEach((m, i) => hero(cx, m, s.climb ? s.x + (i % 2) * 6 - 3 : s.x + 14 - i * 13 * (s.dir || 1) * (s.walk ? 1 : 1), s.climb ? s.y - i * 9 : s.y, t, i, s.walk && speed, s.dir)); if (p.loot) { C(cx, s.x - 34, s.y - 5, 6, '#a57b3f'); C(cx, s.x - 34, s.y - 11, 3, '#f2c14e'); } }
+  cx.setTransform(D, 0, 0, D, 0, 0);
+  for (const k in G.rooms) { const r = G.rooms[k], c = Sim.repairCost(r); if (!c && !(r.bait > 0)) continue; const [a, b] = un(k), [sx, sy] = toS((a + 1) * CW - 8, b * CH + 8); cx.font = '700 12px "Avenir Next",system-ui,sans-serif'; const s = r.bait > 0 ? r.bait + ' gold' : r.charges !== undefined ? `${r.charges}/${ROOMS[r.type].n}` : `${r.mon.filter(m => m.hp > 0).length}/${ROOMS[r.type].n}`, w = cx.measureText(s).width + 10; R(cx, sx - w, sy, w, 18, r.bait > 0 ? '#3a2e10e0' : '#3c1b1ae0'); cx.fillStyle = r.bait > 0 ? '#f2c14e' : '#ffb0a3'; cx.textAlign = 'center'; cx.fillText(s, sx - w / 2, sy + 13); }
+  for (const f of Sim.takeFx()) f.burst ? bursts.push({ ...f, a: .5 }) : pops.push({ ...f, a: 1.5, dx: (pops.length % 5) * 15 - 30 });
+  for (let i = pops.length - 1; i >= 0; i--) { const f = pops[i]; if ((f.a -= dt) <= 0) { pops.splice(i, 1); continue; } const [c, r] = un(f.k), [sx, sy] = toS(c * CW + CW * .5, r * CH + 58); cx.globalAlpha = Math.min(1, f.a * 2); cx.font = '700 14px "Avenir Next",system-ui,sans-serif'; cx.textAlign = 'center'; cx.lineWidth = 3; cx.strokeStyle = '#0d1518'; const yy = sy - (1.5 - f.a) * 28 - (i % 3) * 13; cx.strokeText(f.t, sx + f.dx, yy); cx.fillStyle = { hurt: '#ff9c8d', ess: '#7fe0c3', gold: '#f2c14e', heal: '#d9f27e' }[f.c]; cx.fillText(f.t, sx + f.dx, yy); cx.globalAlpha = 1; }
+  for (const p of G.parties) if (p.thoughtT > 0) { const s = spot(p), [sx, sy] = toS(s.x, s.y - 42); bubble(p.thought, sx, sy); }
+}
+let prev = 0, acc = 0, uiT = 0, saveT = 0;
+function frame(ms) {
+  const dt = Math.min(.1, (ms - prev) / 1000 || 0); prev = ms;
+  if (speed && !$('modal').classList.contains('show')) { acc += dt * speed; while (acc >= .05) { Sim.step(.05); acc -= .05; } }
+  draw(ms / 1000, dt); if ((uiT += dt) > .2) { uiT = 0; if (sel && !G.rooms[sel]) sel = null; ui(); } if ((saveT += dt) > 5) { saveT = 0; save(); }
+  requestAnimationFrame(frame);
+}
+ui(); if (fresh) intro(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>

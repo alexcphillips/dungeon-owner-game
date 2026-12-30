@@ -1,0 +1,4 @@
+{
+  "scavenger": { "name": "Scavenger", "hp": 44, "speed": 2.7, "nerve": 0.55, "carry": 14, "purse": 9 },
+  "knight": { "name": "Hired knight", "hp": 92, "speed": 2.2, "nerve": 0.95, "carry": 22, "purse": 20 }
+}

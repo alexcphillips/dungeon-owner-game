@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Dungeon style test: in between</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#050506;color:#cfc8ba;font:15px/1.3 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#bar{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:12px 12px max(12px,env(safe-area-inset-bottom))}
+button{font:inherit;color:#cfc8ba;background:#12110fe0;border:1px solid #4a4236;border-radius:3px;min-height:44px;padding:8px 14px;cursor:pointer;touch-action:manipulation}
+button[aria-pressed=true]{border-color:#c08a3e;color:#f0d9a8}
+button:focus-visible{outline:2px solid #c08a3e;outline-offset:2px}
+#msg{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px;background:#050506}
+#art{position:absolute;width:0;height:0;overflow:hidden}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="bar"><button id="bTorch" aria-pressed="true">Wall torch</button><button id="bLamp" aria-pressed="true">Lantern</button><button id="bLoot" aria-pressed="false">Ghoul wears looted gear</button><button id="bFar" aria-pressed="false">Dungeon distance</button></div>
+<div id="msg">Lighting the torches…</div>
+
+<!-- All the art. Each <g> is one body part or prop with its joint at 0,0. m = material, b = how rounded
+     the shape is, m="cut" = a groove, a stroke = a raised or carved line. -->
+<svg id="art" xmlns="http://www.w3.org/2000/svg">
+<g id="kThigh"><path m="mail" b="12" fill="#5a5b5d" d="M-17,-10C-21,20-17,55-12,88L12,88C17,55 20,20 18,-10Z"/><path m="steel" b="13" fill="#707886" d="M-13,14C-4,7 12,7 19,14C22,35 18,58 14,72C6,77-4,77-9,71C-14,50-15,30-13,14Z"/><path m="cut" fill="none" stroke="#000" stroke-width="1.6" d="M8,12C12,32 10,52 6,72"/><path m="steel" b="9" fill="#7c8490" d="M-11,72C-2,64 12,64 19,72C25,82 20,94 12,97C2,99-8,95-12,86Z"/><path m="cut" fill="none" stroke="#000" stroke-width="1.4" d="M-10,82C0,87 12,87 21,81"/></g>
+<g id="kShin"><path m="leather" b="8" fill="#33281f" d="M-11,0L11,0L10,82L-9,82Z"/><path m="steel" b="13" fill="#6e7684" d="M-12,5C-18,22-17,40-10,60L-9,79L11,79C12,60 16,35 13,5C6,1-6,1-12,5Z"/><path m="cut" fill="none" stroke="#000" stroke-width="1.5" d="M5,6C9,30 7,55 4,78"/><path m="leather" b="2" fill="#2b2019" d="M-16,24L15,22L15,28L-17,30ZM-12,58L12,57L12,62L-11,63Z"/></g>
+<g id="kFoot"><path m="steel" b="8" fill="#666e7c" d="M-12,-8C-17,4-17,12-15,17L37,17C41,11 31,4 19,0C14,-3 12,-7 11,-10Z"/><path m="cut" fill="none" stroke="#000" stroke-width="1.3" d="M12,0C9,6 9,12 11,17M20,2C17,7 17,12 19,17M28,5C26,9 26,13 27,17"/></g>
+<g id="kTorso"><path m="mail" b="16" fill="#4d4e50" d="M-29,-20C-36,10-35,34-30,47L28,45C34,28 32,6 27,-20Z"/><path m="cloth" b="9" fill="#6e2522" d="M-6,-14L28,-14C34,15 33,45 26,70L18,64L9,73L0,66L-7,70C-3,40-4,10-6,-14Z"/><path m="cut" fill="none" stroke="#000" stroke-width="2.4" d="M4,-6C7,20 5,45 3,66M17,-6C22,20 21,42 18,62"/><path m="steel" b="24" fill="#747c8a" d="M-26,-104C-36,-80-35,-45-26,-16C-8,-8 14,-8 26,-16C42,-45 42,-82 22,-106C8,-114-14,-114-26,-104Z"/><path m="cut" fill="none" stroke="#000" stroke-width="1.8" d="M17,-106C34,-78 32,-45 20,-17M-31,-50C-8,-39 18,-39 35,-50M-29,-36C-8,-26 18,-26 32,-36"/><path m="leather" b="4" fill="#3a2516" d="M-29,-23C-8,-14 12,-14 29,-23L30,-11C12,-2-10,-2-30,-11Z"/><path m="brass" b="3" fill="#8d6a33" d="M6,-20L19,-22L20,-6L7,-4Z"/><path m="leather" b="7" fill="#3d2a1b" d="M-30,-8L-13,-4L-14,16C-20,21-29,19-32,13Z"/><path m="steel" b="8" fill="#6e7684" d="M-18,-119C-6,-126 10,-126 17,-118L23,-101C8,-93-10,-93-23,-102Z"/></g>
+<g id="kHead"><path m="mail" b="10" fill="#4f5052" d="M-21,-16C-26,2-25,12-21,17C-6,24 12,23 23,15L18,-14Z"/><path m="steel" b="22" fill="#78808d" d="M-23,-14C-28,-40-18,-63 1,-70C16,-66 26,-50 26,-32L24,-10C10,-4-10,-5-23,-14Z"/><path m="cut" fill="none" stroke="#000" stroke-width="1.5" d="M1,-69C-6,-50-8,-28-5,-7"/><path m="steel" b="11" fill="#808895" d="M2,-45C16,-48 27,-43 35,-29C39,-23 35,-15 27,-8C18,-4 8,-5 0,-10C-3,-24-2,-36 2,-45Z"/><path m="void" b="1" fill="#020202" d="M9,-36L33,-31.5L34,-28L9,-31.5Z"/><path m="void" b="1" fill="#060606" d="M13,-22h3v3h-3zM19,-21.500h3v3h-3zM25,-21h3v3h-3zM15,-15.500h3v3h-3zM21,-15h3v3h-3z"/><path m="bone" b="1" fill="#e9e4d2" d="M20,-33.600L25,-33L25,-30.600L20,-31.200ZM28.500,-32.400L32,-31.900L32,-29.800L28.500,-30.200Z"/><path m="brass" b="3" fill="#8b7a55" d="M-2,-33a4.500,4.500 0 1 0 .1,0z"/></g>
+<g id="kUpper"><path m="mail" b="10" fill="#5a5b5d" d="M-12,-6C-15,20-12,45-9,66L10,66C13,45 14,20 12,-6Z"/><path m="steel" b="12" fill="#68707e" d="M-15,14C-6,9 8,9 16,14C18,24 15,34 12,38C3,42-8,41-13,36Z"/><path m="steel" b="15" fill="#78808d" d="M-21,-8C-17,-25 10,-27 21,-12C27,2 23,14 18,22C4,28-10,27-18,20C-24,10-24,0-21,-8Z"/><path m="cut" fill="none" stroke="#000" stroke-width="1.5" d="M-22,3C-8,11 10,11 24,3M-20,12C-8,19 9,19 21,12"/><path m="steel" b="8" fill="#747c8a" d="M-12,53C-4,46 8,46 14,53C19,62 13,72 4,75C-6,75-14,66-12,53Z"/></g>
+<g id="kFore"><path m="steel" b="10" fill="#6e7684" d="M-10,2C-13,18-10,36-7,48L8,48C11,36 13,18 10,2Z"/><path m="cut" fill="none" stroke="#000" stroke-width="1.3" d="M3,4C5,18 4,32 3,44"/><path m="steel" b="5" fill="#676f7c" d="M-12,36L12,36L9,51L-8,51Z"/><path m="leather" b="7" fill="#3a2d23" d="M-9,49C-12,60-8,70 0,72C9,72 13,62 10,49Z"/><path m="cut" fill="none" stroke="#000" stroke-width="1.2" d="M-9,57L11,57M-9,62L11,62M-7,67L9,67"/></g>
+<g id="cloak"><path m="cloth" b="10" fill="#33293f" d="M-8,-8L20,-4C20,40 16,110 12,186L3,196L-6,186L-15,204L-25,192L-36,208L-46,195L-60,202C-54,130-42,50-26,4Z"/><path m="cut" fill="none" stroke="#000" stroke-width="5" d="M-14,8C-24,70-32,130-37,190M0,6C-6,70-12,130-15,186M11,10C8,70 5,120 2,178"/></g>
+<g id="sword"><path m="blade" b="5" fill="#9b9ea1" d="M-6,-12L-5,-150L0,-168L5,-150L6,-12Z"/><path m="cut" fill="none" stroke="#000" stroke-width="1.6" d="M0,-18L0,-128"/><path m="iron" b="3" fill="#4c4a47" d="M-25,-15L25,-13L26,-6L-26,-7Z"/><path m="leather" b="4" fill="#35231a" d="M-4,-7L4,-7L4,23L-4,23Z"/><path m="brass" b="6" fill="#7b6436" d="M0,20a7,7 0 1 0 .1,0z"/></g>
+<g id="lantern"><path m="iron" b="1.500" fill="none" stroke="#3b3835" stroke-width="2.600" d="M0,0C-9,3-9,14 0,16C9,14 9,3 0,0"/><path m="iron" b="4" fill="#3b3835" d="M-14,25L-5,13L5,13L14,25Z"/><path m="glow" b="8" fill="#e5c492" d="M-11,25L11,25L12,54L-12,54Z"/><path m="iron" b="1.500" fill="none" stroke="#2b2927" stroke-width="2.600" d="M-11,25L-12,54M11,25L12,54M0,25L0,54"/><path m="iron" b="3" fill="#3b3835" d="M-14,53L14,53L15,61L-15,61Z"/></g>
+<g id="gTorso"><path m="skin" b="26" fill="#6c7956" d="M-20,10C-35,-18-40,-62-14,-98C4,-121 40,-130 62,-114C75,-101 71,-82 57,-71C42,-57 32,-38 29,-14C26,6 4,18-20,10Z"/><path m="hide" b="12" fill="#5d4044" d="M-4,-34C10,-48 28,-48 32,-40C27,-26 28,-14 24,-2C12,6-4,2-8,-8Z"/><g fill="none" stroke="#7d8b62" stroke-width="5.500"><path m="skin" b="3.500" d="M-14,-86C6,-74 36,-76 58,-90"/><path m="skin" b="3.500" d="M-20,-73C2,-61 32,-62 54,-76"/><path m="skin" b="3.500" d="M-22,-60C-2,-48 26,-49 44,-62"/><path m="skin" b="3.500" d="M-21,-47C-4,-36 18,-37 34,-48"/></g><path m="skin" b="4" fill="#8d9b72" d="M-25,-28a6,7 0 1 0 .1,0zM-28,-45a6,7 0 1 0 .1,0zM-28,-62a6,7 0 1 0 .1,0zM-22,-79a6.500,7 0 1 0 .1,0zM-12,-93a7,7 0 1 0 .1,0zM1,-105a7,7 0 1 0 .1,0zM16,-114a7,6.500 0 1 0 .1,0zM32,-119a7,6 0 1 0 .1,0z"/><path m="cloth" b="7" fill="#4b3a34" d="M-27,-6C-8,6 14,4 30,-8L34,12L27,44L19,28L11,52L2,30L-8,47L-15,26L-25,36C-31,20-32,6-27,-6Z"/><path m="cut" fill="none" stroke="#000" stroke-width="2" d="M-16,8L-13,28M2,8L3,30M18,4L19,26"/></g>
+<g id="gHead"><path m="skin" b="8" fill="#576044" d="M-22,14C-22,-4-14,-18 0,-22L14,-4C6,4 0,14-4,22Z"/><path m="skin" b="6" fill="#697553" d="M-10,-26C-20,-36-34,-44-46,-46C-42,-30-28,-16-10,-13Z"/><path m="skin" b="3" fill="#7d5450" d="M-15,-25C-22,-32-31,-37-39,-39C-34,-30-25,-22-15,-19Z"/><path m="skin" b="20" fill="#707d59" d="M-16,-10C-25,-34-9,-57 16,-57C36,-56 48,-43 47,-29C48,-21 45,-15 40,-11L36,-4C18,1-5,3-16,-10Z"/><path m="void" b="3" fill="#120c10" d="M14,-34C20,-41 32,-39 35,-30C32,-22 20,-21 14,-26ZM38,-33C43,-36 47,-31 46,-26C43,-22 39,-24 37,-27Z"/><path m="void" b="1" fill="#1d0f14" d="M14,-9C24,-6 34,-7 42,-13C42,-4 37,1 32,2C24,3 17,0 14,-9Z"/><path m="skin" b="3" fill="#5f6a4b" d="M39,-22L47,-20L46,-14L40,-14Z"/><path m="cut" fill="none" stroke="#000" stroke-width="1.8" d="M6,-20C11,-15 13,-11 13,-5M0,-44C5,-49 11,-51 18,-51"/><path m="bone" b="1.5" fill="#c2b48b" d="M18,-8L22,-7L20,0ZM25,-7L29,-7L27,1ZM32,-8L36,-10L35,-2Z"/></g>
+<g id="gEye"><path m="glow" b="2" fill="#ddb66c" d="M25,-34.5a5,4.500 0 1 0 .1,0zM41.500,-32a3,3.800 0 1 0 .1,0z"/><path m="void" b="1" fill="#120a08" d="M26.500,-33.500a1.500,3 0 1 0 .1,0zM42.500,-31a1,2.400 0 1 0 .1,0z"/></g>
+<g id="gBrow"><path m="skin" b="4" fill="#5f6a4b" d="M8,-42C18,-46 30,-40 37,-31L35,-28C28,-35 18,-38 9,-36ZM37,-33L46,-37L47,-32L39,-28Z"/></g>
+<g id="gJaw"><path m="skin" b="7" fill="#606b4c" d="M-7,-7C0,11 20,16 37,9L40,0C25,5 11,2 3,-9Z"/><path m="bone" b="1.500" fill="#cbbd93" d="M36,3L37,-9L31,3ZM28,5L27,-5L22,5ZM19,4L17,-4L13,1Z"/></g>
+<g id="gUpper"><path m="skin" b="10" fill="#707d59" d="M-11,-8C-16,14-9,45-7,82L7,82C8,50 15,15 12,-6C6,-14-5,-14-11,-8Z"/><path m="cut" fill="none" stroke="#000" stroke-width="2" d="M2,4C5,24 2,44 1,70"/><path m="skin" b="6" fill="#7e8c63" d="M-8,74C-3,69 5,69 9,75C11,84 6,91 0,91C-7,90-10,83-8,74Z"/></g>
+<g id="gFore"><path m="skin" b="8" fill="#6b7754" d="M-8,-4C-12,18-6,52-5,80L5,80C7,50 11,20 8,-4Z"/><path m="cut" fill="none" stroke="#000" stroke-width="1.600" d="M1,6C3,30 1,50 0,74"/><path m="skin" b="6" fill="#625e57" d="M-7,75C-11,87-8,97 1,99C10,97 11,85 6,75Z"/><path m="bone" b="2" fill="#3b3226" d="M-9,88C-16,101-15,113-7,126C-9,113-6,104-2,96ZM-3,93C-7,107-6,119 0,132C0,119 1,108 3,97ZM3,94C2,108 4,118 10,129C9,117 9,107 9,95ZM8,84C13,92 17,101 18,112C21,100 17,88 9,79Z"/></g>
+<g id="gThigh"><path m="skin" b="12" fill="#6b7754" d="M-15,-10C-19,14-12,45-8,80L8,80C10,50 19,20 15,-8Z"/><path m="cut" fill="none" stroke="#000" stroke-width="2" d="M3,6C8,28 4,50 2,72"/></g>
+<g id="gShin"><path m="skin" b="8" fill="#5e6e5e" d="M-9,-6C-14,14-8,40-5,78L6,78C6,45 10,16 9,-5C4,-10-4,-10-9,-6Z"/></g>
+<g id="gFoot"><path m="skin" b="6" fill="#56564e" d="M-9,-7C-13,3-13,9-10,14L31,14C34,9 24,3 14,-1L6,-9Z"/><path m="bone" b="2" fill="#362d22" d="M27,8L41,15L26,15ZM19,7L32,16L18,15Z"/></g>
+</svg>
+
+<script type="module">
+const $ = i => document.getElementById(i), NS = 'http://www.w3.org/2000/svg';
+// ---------- seeded noise ----------
+const perm = new Uint8Array(512), val = new Float32Array(256); { let s = 1234; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 256; i++) { perm[i] = i; val[i] = r(); } for (let i = 255; i > 0; i--) { const j = r() * (i + 1) | 0; [perm[i], perm[j]] = [perm[j], perm[i]]; } perm.copyWithin(256, 0, 256); }
+function noise(x, y) { const X = Math.floor(x), Y = Math.floor(y); let u = x - X, v = y - Y; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); const a = perm[X & 255], b = perm[X + 1 & 255], j = Y & 255, k = Y + 1 & 255; const p = val[perm[a + j]], q = val[perm[b + j]], r = val[perm[a + k]], s = val[perm[b + k]]; return p + (q - p) * u + (r - p) * v + (p - q - r + s) * u * v; }
+const fbm = (x, y) => noise(x, y) * .5 + noise(x * 2.1, y * 2.1) * .28 + noise(x * 4.3, y * 4.3) * .15 + noise(x * 9.1, y * 9.1) * .07;
+let seed = 77; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+// spec: shine. rough: bumpiness. grain: size of the bumps. dirt: how blotchy. wear: bright worn edges.
+const MAT = {
+  steel: { spec: .9, rough: .2, grain: .13, dirt: .5, wear: .55 }, blade: { spec: 1, rough: .15, grain: .12, dirt: .35, wear: .8 }, iron: { spec: .45, rough: .8, grain: .4, dirt: .6, wear: .25 },
+  brass: { spec: .8, rough: .4, grain: .3, dirt: .6, wear: .4 }, mail: { spec: .55, rough: .3, grain: .3, dirt: .5, wear: 0, rings: 1 }, cloth: { spec: 0, rough: .9, grain: .5, dirt: .6, wear: 0 },
+  leather: { spec: .2, rough: .9, grain: .4, dirt: .6, wear: .15 }, skin: { spec: .42, rough: .38, grain: .13, dirt: .5, wear: 0 }, hide: { spec: .12, rough: 1, grain: .25, dirt: .6, wear: 0 }, bone: { spec: .3, rough: .5, grain: .3, dirt: .6, wear: .1 },
+  stone: { spec: .13, rough: 2.3, grain: .085, dirt: .8, wear: .16 }, wood: { spec: .08, rough: 1.8, grain: .12, dirt: .7, wear: .1, planks: 1 }, void: { spec: 0, rough: 0, grain: .1, dirt: 0, wear: 0 }, glow: { spec: 0, rough: 0, grain: .1, dirt: 0, wear: 0, glow: 1 },
+};
+function blur(a, w, h, r) { const t = new Float32Array(a.length), n = 2 * r + 1; for (let p = 0; p < 2; p++) { for (let y = 0; y < h; y++) { let s = 0, o = y * w; for (let x = -r; x < w; x++) { if (x + r < w) s += a[o + x + r]; if (x - r - 1 >= 0) s -= a[o + x - r - 1]; if (x >= 0) t[o + x] = s / n; } } for (let x = 0; x < w; x++) { let s = 0; for (let y = -r; y < h; y++) { if (y + r < h) s += t[(y + r) * w + x]; if (y - r - 1 >= 0) s -= t[(y - r - 1) * w + x]; if (y >= 0) a[y * w + x] = s / n; } } } return a; }
+const scratch = document.createElement('canvas'), sx = scratch.getContext('2d', { willReadFrequently: true });
+
+// Turns SVG shapes into a color picture plus the direction every pixel faces, so lights can shade it.
+function bake(shapes, S, box) {
+  const list = shapes.map(e => { const g = q => { let n = e; while (n && n.getAttribute) { const v = n.getAttribute(q); if (v) return v; n = n.parentNode; } }; const b = e.getBBox(), st = g('stroke'), sw = st ? +g('stroke-width') : 0; return { e, d: e.getAttribute('d'), m: e.getAttribute('m'), b: +(e.getAttribute('b') || 2), up: +(e.getAttribute('up') || 0), col: st || g('fill'), st, sw, x: b.x - sw, y: b.y - sw, X: b.x + b.width + sw, Y: b.y + b.height + sw }; });
+  const x0 = box ? box[0] : Math.min(...list.map(l => l.x)) - 3, y0 = box ? box[1] : Math.min(...list.map(l => l.y)) - 3, x1 = box ? box[2] : Math.max(...list.map(l => l.X)) + 3, y1 = box ? box[3] : Math.max(...list.map(l => l.Y)) + 3;
+  const W = Math.ceil((x1 - x0) * S), H = Math.ceil((y1 - y0) * S), C = new Float32Array(W * H * 4), N = new Float32Array(W * H * 4); // N: nx, ny, spec, glow
+  if (box) for (let i = 0; i < C.length; i += 4) { C[i] = .07; C[i + 1] = .078; C[i + 2] = .11; C[i + 3] = 1; } // mortar under every stone
+  for (const l of list) {
+    const cut = l.m === 'cut', M = MAT[l.m] || MAT.stone, R = Math.max(1, Math.round(l.b * S * .5)), pad = R * 2 + 2, ox = Math.floor((l.x - x0) * S) - pad, oy = Math.floor((l.y - y0) * S) - pad, w = Math.ceil((l.X - l.x) * S) + pad * 2, h = Math.ceil((l.Y - l.y) * S) + pad * 2;
+    if (w < 3 || h < 3) continue; scratch.width = w; scratch.height = h; sx.setTransform(S, 0, 0, S, -(x0 * S + ox), -(y0 * S + oy)); sx.fillStyle = sx.strokeStyle = '#fff'; sx.lineCap = sx.lineJoin = 'round'; const p = new Path2D(l.d);
+    if (l.st) { sx.lineWidth = l.sw; sx.stroke(p); } else sx.fill(p);
+    const px = sx.getImageData(0, 0, w, h).data, A = new Float32Array(w * h), B = new Float32Array(w * h); for (let i = 0; i < A.length; i++) A[i] = B[i] = px[i * 4 + 3] / 255; blur(B, w, h, cut ? 1 : R);
+    const n = parseInt(l.col.slice(1).padEnd(6, l.col.slice(1)), 16), cr = (n >> 16) / 255, cg = (n >> 8 & 255) / 255, cb = (n & 255) / 255, Z = new Float32Array(w * h), F = new Float32Array(w * h), jx = (l.x * 3.7) % 97, jy = (l.y * 2.3) % 89;
+    if (!cut) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (B[i] < .02) continue; const u = (x + ox) / S + x0, v = (y + oy) / S + y0, f = !M.dirt ? .5 : l.m === 'stone' || l.m === 'wood' ? noise(u * (M.planks ? .008 : .03) + jx, v * .05 + jy) : noise(u * .07 + jx, v * .045 + jy); F[i] = f; let e = Math.min(1, Math.max(0, B[i] * 2 - 1)); e = Math.sqrt(1 - (1 - e) * (1 - e)); Z[i] = e * l.b * .62 + 0; if (M.rings) Z[i] += .55 * Math.abs(Math.sin(u * 1.15 + (Math.floor(v / 2.6) % 2) * 1.57) * Math.sin(v * 1.2)); }
+    for (let y = 1; y < h - 1; y++) { const Y = y + oy; if (Y < 0 || Y >= H) continue; for (let x = 1; x < w - 1; x++) { const X = x + ox; if (X < 0 || X >= W) continue; const i = y * w + x, a = A[i], b = B[i], o = (Y * W + X) * 4;
+      if (cut) { if (b < .01) continue; const k = 1 - .62 * a; C[o] *= k; C[o + 1] *= k; C[o + 2] *= k; N[o] += (B[i + 1] - B[i - 1]) * .9; N[o + 1] += (B[i + w] - B[i - w]) * .9; continue; }
+      if (b > .02 && a < 1) { const k = 1 - .6 * Math.min(1, b * 1.5) * (1 - a); C[o] *= k; C[o + 1] *= k; C[o + 2] *= k; } // the shadow a plate leaves on what's under it
+      if (a <= 0) continue; const f = F[i], edge = Math.max(0, 1 - Math.max(0, B[i] * 2 - 1) * 2.4), t = .82 + .36 * f + M.wear * edge * .25, k = 1 - a; let r = cr * t, g = cg * t, q = cb * t;
+      if (l.m !== 'void' && l.m !== 'glow') { const ink = Math.max(0, Math.min(1, ((l.m === 'stone' ? 1.5 : Math.min(3, l.b * .36)) - Math.max(0, B[i] * 2 - 1) * R / S * 1.15) * 1.1)) * (l.m === 'stone' ? .62 : .97); r += (.035 - r) * ink; g += (.028 - g) * ink; q += (.05 - q) * ink; }
+      const dx = -(Z[i + 1] - Z[i - 1]) * .5 * S / 1, dy = -(Z[i + w] - Z[i - w]) * .5 * S / 1, L = 1 / Math.hypot(dx, dy, 1);
+      C[o] = C[o] * k + r * a; C[o + 1] = C[o + 1] * k + g * a; C[o + 2] = C[o + 2] * k + q * a; C[o + 3] = C[o + 3] * k + a;
+      N[o] = N[o] * k + dx * L * a; N[o + 1] = N[o + 1] * k + (dy * L - l.up) * a; N[o + 2] = N[o + 2] * k + M.spec * (.35 + f) * a; N[o + 3] = N[o + 3] * k + (M.glow || 0) * a; } }
+  }
+  const c8 = new Uint8Array(W * H * 4), n8 = new Uint8Array(W * H * 4), q = v => Math.max(0, Math.min(255, v * 255));
+  for (let i = 0; i < C.length; i += 4) { const a = C[i + 3] || 1; c8[i] = q(C[i] / a); c8[i + 1] = q(C[i + 1] / a); c8[i + 2] = q(C[i + 2] / a); c8[i + 3] = q(C[i + 3]); n8[i] = q(N[i] * .5 + .5); n8[i + 1] = q(N[i + 1] * .5 + .5); n8[i + 2] = q(N[i + 2]); n8[i + 3] = q(N[i + 3]); }
+  return { W, H, c8, n8, x0, y0, w: W / S, h: H / S };
+}
+
+// ---------- the room, laid stone by stone ----------
+const RW = 1500, RH = 780, FLOOR = 610, FEET = 682, ARCH = { x: 1245, w: 200, top: 285 };
+function room() {
+  const g = $('art').appendChild(document.createElementNS(NS, 'g')), add = (d, m, b, fill, o = {}) => { const e = document.createElementNS(NS, 'path'); e.setAttribute('d', d); e.setAttribute('m', m); e.setAttribute('b', b); e.setAttribute('fill', fill); for (const k in o) e.setAttribute(k, o[k]); g.appendChild(e); };
+  const grey = (v, t = 0) => { const a = Math.max(0, Math.min(255, v)) | 0, h = n => Math.max(0, Math.min(255, n | 0)).toString(16).padStart(2, '0'); return '#' + h(a * 1.12 + t) + h(a * 1.24) + h(a * 1.5 - t); };
+  const slab = pts => { let d = ''; const n = pts.length; for (let i = 0; i < n; i++) { const [a, b] = pts[i], [c, e] = pts[(i + 1) % n], l = Math.hypot(c - a, e - b), k = Math.min(.3, 9 / l); d += (i ? 'L' : 'M') + (a + (c - a) * k).toFixed(1) + ',' + (b + (e - b) * k).toFixed(1) + 'L' + (c - (c - a) * k).toFixed(1) + ',' + (e - (e - b) * k).toFixed(1); const [f, h] = pts[(i + 2) % n], l2 = Math.hypot(f - c, h - e), k2 = Math.min(.3, 9 / l2); d += `Q${c.toFixed(1)},${e.toFixed(1)} ${(c + (f - c) * k2).toFixed(1)},${(e + (h - e) * k2).toFixed(1)}`; } return d + 'Z'; };
+  const j = n => (rnd() - .5) * n;
+  for (let y = -14, r = 0; y < FLOOR; r++) { const h = Math.min(FLOOR + 6 - y, 66 + rnd() * 30); for (let x = -40 - rnd() * 80; x < RW;) { const w = 104 + rnd() * 112, m = 3; { const p = [[x + m + j(4), y + m + j(4)], [x + w * .5, y + m + j(5)], [x + w - m + j(4), y + m + j(4)], [x + w - m + j(4), y + h - m + j(4)], [x + w * .45, y + h - m + j(5)], [x + m + j(4), y + h - m + j(4)]]; add(slab(p), 'stone', 9, grey(77 + j(28), j(7))); if (rnd() < .1) add(`M${x + w * .3},${y + 4}L${x + w * .42 + j(14)},${y + h * .4}L${x + w * .36 + j(20)},${y + h * .65}L${x + w * .5 + j(20)},${y + h - 4}`, 'cut', 1, 'none', { stroke: '#000', 'stroke-width': 1.6 }); } x += w; } y += h; }
+  // floor, drawn in shallow perspective and facing up
+  const ys = [FLOOR + 3, FLOOR + 32, FLOOR + 76, FLOOR + 134, FLOOR + 200], px = (x, y) => 750 + (x - 750) * (1 + (y - FLOOR) * .0021);
+  for (let r = 0; r < 4; r++) for (let x = -120 - rnd() * 90; x < RW + 120;) { const w = 145 + rnd() * 105, a = ys[r] + 1.5, b = ys[r + 1] - 1.5; add(slab([[px(x + 2, a), a + j(2)], [px(x + w - 2, a), a + j(2)], [px(x + w - 2, b), b + j(3)], [px(x + 2, b), b + j(3)]]), 'stone', 5, grey(88 + j(24), j(6)), { up: .5 }); x += w; }
+  add(`M-20,${FLOOR - 9}H${RW + 20}V${FLOOR + 5}H-20Z`, 'stone', 5, '#2c3142');
+  // the archway the ghoul comes from
+  const { x: ax, w: aw, top } = ARCH, R = aw / 2, cy = top + R;
+  add(`M${ax - R - 34},${FLOOR + 4}V${cy}A${R + 34},${R + 34} 0 0 1 ${ax + R + 34},${cy}V${FLOOR + 4}Z`, 'void', 1, '#0f111a');
+  for (let i = 0; i < 9; i++) { const a = Math.PI + i * Math.PI / 9 + .012, b = a + Math.PI / 9 - .024, r1 = R, r2 = R + 34 + (i === 4 ? 12 : j(5)), q = (r, t) => [ax + Math.cos(t) * r, cy + Math.sin(t) * r]; add(slab([q(r1, a), q(r2, a), q(r2, b), q(r1, b)]), 'stone', 8, grey(86 + j(20), 2)); }
+  for (const s of [-1, 1]) for (let y = cy; y < FLOOR - 5;) { const h = Math.min(FLOOR + 3 - y, 42 + rnd() * 18), o = R + 30 + j(12); add(slab([[ax + s * R, y + 2], [ax + s * o, y + 2], [ax + s * o, y + h - 1], [ax + s * R, y + h - 1]]), 'stone', 8, grey(82 + j(20), 2)); y += h; }
+  add(`M${ax - R},${FLOOR + 22}V${cy}A${R},${R} 0 0 1 ${ax + R},${cy}V${FLOOR + 22}Z`, 'void', 1, '#020202');
+  // a buttress on the left, a beam, chains, a sconce and old bones
+  for (let y = 40; y < FLOOR + 14;) { const h = Math.min(FLOOR + 18 - y, 62 + rnd() * 22); add(slab([[58 + j(4), y + 1], [168 + j(4), y + 1], [168 + j(4), y + h - 1], [58 + j(4), y + h - 1]]), 'stone', 14, grey(84 + j(18), 1)); y += h; }
+  add(`M40,${FLOOR - 26}L186,${FLOOR - 26}L194,${FLOOR + 22}L32,${FLOOR + 22}Z`, 'stone', 11, '#596078');
+  add(`M-20,26L${RW + 20},34V84L-20,78Z`, 'wood', 12, '#5a3d2c'); add(`M-20,48L600,52M700,58L${RW},64M200,68L900,72`, 'cut', 1, 'none', { stroke: '#000', 'stroke-width': 2 });
+  for (const [cx, n] of [[905, 13], [952, 8]]) for (let i = 0; i < n; i++) add(i % 2 ? `M${cx},${76 + i * 17}V${96 + i * 17}` : `M${cx - 5},${82 + i * 17}a5,9 0 1 0 10,0a5,9 0 1 0-10,0`, 'iron', 2, 'none', { stroke: '#4a443d', 'stroke-width': 3.4 });
+  add('M898,300C882,306 880,334 905,336C930,334 928,306 912,300', 'iron', 3, 'none', { stroke: '#4a443d', 'stroke-width': 6 });
+  add('M462,330L478,330L474,398L466,398ZM452,322L488,322L484,336L456,336Z', 'iron', 4, '#35312c'); add('M466,300L474,300L476,328L464,328Z', 'wood', 3, '#2a1d13');
+  add('M700,668C694,652 706,638 724,640C740,641 746,654 742,664L732,668L731,676L712,677Z', 'bone', 9, '#c9bb97', { up: .2 }); add('M714,655a5,5 0 1 0 .1,0zM730,655a4.500,5 0 1 0 .1,0z', 'void', 1, '#080605');
+  for (const [a, b, c, d] of [[758, 672, 812, 664], [772, 660, 806, 680], [668, 684, 698, 676], [826, 676, 850, 688]]) add(`M${a},${b}L${c},${d}`, 'bone', 3, 'none', { stroke: '#bfb18c', 'stroke-width': 5, up: .2 });
+  return [...g.children];
+}
+
+// ---------- WebGL ----------
+const cv = $('cv'), gl = cv.getContext('webgl2', { antialias: false, powerPreference: 'high-performance' });
+if (!gl) { $('msg').textContent = 'This test needs WebGL 2, which this browser doesn’t offer.'; throw new Error('no webgl2'); }
+const prog = (v, f) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const o = gl.createShader(t); gl.shaderSource(o, '#version 300 es\nprecision highp float;\n' + s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); gl.attachShader(p, o); } gl.bindAttribLocation(p, 0, 'q'); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(p, i).name.replace('[0]', ''); u[a] = gl.getUniformLocation(p, a); } return { p, u }; };
+const CAM = 'uniform vec4 cam;vec4 toClip(vec2 w){vec2 n=(w-cam.xy)*cam.zw;return vec4(n.x,-n.y,0,1);}';
+const pPart = prog(`in vec2 q;uniform vec4 box;uniform vec2 ma,mb,mt;uniform vec3 sway;${CAM}out vec2 uv;void main(){uv=q;vec2 p=box.xy+q*box.zw;p=ma*p.x+mb*p.y+mt;float k=q.y*q.y;p.x+=k*sway.x+sin(q.y*5.-sway.z+q.x*2.)*k*sway.y;p.y+=k*abs(sway.x)*-.18;gl_Position=toClip(p);}`,
+  `in vec2 uv;uniform sampler2D tc,tn;uniform vec2 ma,mb;uniform vec3 look;layout(location=0)out vec4 oc;layout(location=1)out vec4 on;layout(location=2)out vec4 om;void main(){vec4 c=texture(tc,uv);if(c.a<.01)discard;vec4 n=texture(tn,uv);vec2 d=n.xy*2.-1.;d=normalize(ma)*d.x+normalize(mb)*d.y;oc=vec4(c.rgb*look.y,c.a);on=vec4(d*.5+.5,0,c.a);om=vec4(n.z,look.x,n.w*look.z,c.a);}`);
+const pLit = prog('in vec2 q;out vec2 uv;void main(){uv=q;gl_Position=vec4(q*2.-1.,0,1);}', `in vec2 uv;uniform sampler2D tc,tn,tm;uniform vec4 cam;uniform vec4 L[4];uniform vec4 K[4];uniform float time,gain;out vec4 o;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+vec2 toUv(vec2 w){vec2 n=(w-cam.xy)*cam.zw;return vec2(n.x,-n.y)*.5+.5;}
+void main(){vec2 n=uv*2.-1.;vec2 w=vec2(n.x,-n.y)/cam.zw+cam.xy;vec4 c=texture(tc,uv);vec3 m=texture(tm,uv).rgb;vec2 nn=texture(tn,uv).xy*2.-1.;vec3 N=normalize(vec3(nn,sqrt(max(.04,1.-dot(nn,nn)))));vec3 al=pow(c.rgb,vec3(2.2));vec3 sum=al*vec3(.036,.046,.086);float z=m.g;vec3 fog=vec3(0);
+ for(int i=0;i<4;i++){if(L[i].w<=0.)continue;vec3 d=vec3(L[i].xy-w,(L[i].z-z)*420.);float r=length(d);vec3 l=d/r;float at=L[i].w*L[i].w/(L[i].w*L[i].w*.12+r*r*1.9);at*=smoothstep(L[i].w*2.6,L[i].w*.8,r);float nl=max(0.,dot(N,l)*.8+.2);nl=mix(nl,z>.05?mix(.22,.95,smoothstep(.34,.54,nl)):.8,z>.05?.62:.2);float sh=0.;
+  if(z<.3){for(int s=0;s<7;s++){float a=float(s)*2.399+h(w)*1.5,rr=float(s)*1.7;vec2 p=w+vec2(cos(a),sin(a))*rr;float zc=.52,t=(zc-z)/(L[i].z-z);if(L[i].z>zc+.05){vec3 q=texture(tm,toUv(p+(L[i].xy-p)*t)).rgb;sh+=step(.42,q.g);}}sh/=7.;}
+  vec3 H=normalize(l+vec3(0,0,1));float sp=smoothstep(.955,.975,dot(N,H))*step(.5,m.r)*.35*smoothstep(.10,.22,dot(al,vec3(.33)));vec3 k=K[i].rgb*at*(1.-sh*.86);sum+=k*(al*nl*(1.-m.r*.35)+sp*nl*mix(vec3(.5),al*3.,.5));float rf=length(L[i].xy-w);fog+=K[i].rgb*K[i].a*exp(-rf/(L[i].w*.55));}
+ float ft=ns(w*.006+vec2(time*.05,time*.02))*.6+ns(w*.017-vec2(time*.07,0))*.4;sum+=fog*ft*.030*(.4+smoothstep(100.,700.,w.y));sum+=al*m.b*3.2;
+ vec2 e=max(vec2(0),max(-w,w-vec2(${RW}.,${RH}.)));sum*=exp(-(e.x+e.y)*.08);
+ sum*=gain;sum=sum*(2.51*sum+.03)/(sum*(2.43*sum+.59)+.14);sum=pow(sum,vec3(1./2.2));float g=dot(sum,vec3(.3,.6,.1));sum=mix(vec3(g),sum,.95);sum*=1.-.30*dot(n,n)*.5;sum+=(h(uv*917.+fract(time))-.5)*.012;o=vec4(sum,1);}`);
+const pFx = prog(`in vec2 q;uniform vec4 box;${CAM}out vec2 uv;void main(){uv=q*2.-1.;gl_Position=toClip(box.xy+(q*2.-1.)*box.zw);}`, `in vec2 uv;uniform vec4 col;uniform float kind,time;out vec4 o;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+void main(){if(kind<.5){float d=max(0.,1.-length(uv));o=vec4(col.rgb*d*d*d*col.a,0);}else{vec2 p=uv;float y=(1.-p.y)*.5;p.x+=(ns(vec2(p.x*2.,p.y*2.2+time*3.4))-.5)*y*1.3;float wd=.52*pow(1.-y,.65)*smoothstep(0.,.13,y);float f=smoothstep(wd,wd*.2,abs(p.x))*smoothstep(1.,.25,y+ns(vec2(p.x*3.,p.y*2.6+time*4.2))*.5);vec3 c=mix(vec3(.9,.18,.02),vec3(1.,.72,.28),smoothstep(.15,.8,f));o=vec4(c*f*1.25*col.a,0);}}`);
+const GX = 6, GY = 12, grid = []; for (let y = 0; y < GY; y++) for (let x = 0; x < GX; x++) { const a = x / GX, b = y / GY, c = (x + 1) / GX, d = (y + 1) / GY; grid.push(a, b, c, b, a, d, a, d, c, b, c, d); }
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(grid), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); const NV = grid.length / 2;
+const tex = (w, h, d, mip) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, d || null); if (mip) gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
+let W = 0, H = 0, fb = null, gt = []; const cam = { x: 700, y: 420, z: 1 };
+function size() { const D = Math.min(2, devicePixelRatio || 1); W = Math.max(2, Math.round(innerWidth * D)); H = Math.max(2, Math.round(innerHeight * D)); cv.width = W; cv.height = H; gt.forEach(t => gl.deleteTexture(t)); if (fb) gl.deleteFramebuffer(fb); fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gt = [0, 1, 2].map(i => { const t = tex(W, H); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0); return t; }); gl.drawBuffers([0, 1, 2].map(i => gl.COLOR_ATTACHMENT0 + i)); }
+addEventListener('resize', size);
+
+// ---------- puppets ----------
+const mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
+const at = (m, x, y, r = 0, s = 1) => { const c = Math.cos(r) * s, n = Math.sin(r) * s; return mul(m, [c, n, -n, c, x, y]); }, pt = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+const P = {}; function part(id, m, z = .5, shade = 1, sway = [0, 0, 0], glow = 1) { const t = P[id], u = pPart.u; gl.uniform4f(u.box, t.x0, t.y0, t.w, t.h); gl.uniform2f(u.ma, m[0], m[1]); gl.uniform2f(u.mb, m[2], m[3]); gl.uniform2f(u.mt, m[4], m[5]); gl.uniform3f(u.look, z, shade, glow); gl.uniform3f(u.sway, ...sway); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t.tc); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, t.tn); gl.drawArrays(gl.TRIANGLES, 0, NV); }
+// Bends a two-bone leg so its foot lands on the target. bend = 1 puts the knee forward.
+function leg(hx, hy, fx, fy, a, b, bend = 1) { let dx = fx - hx, dy = fy - hy, d = Math.min(a + b - .5, Math.max(20, Math.hypot(dx, dy))); const base = Math.atan2(-dx, dy), k = Math.acos(Math.max(-1, Math.min(1, (a * a + d * d - b * b) / (2 * a * d)))), n = Math.acos(Math.max(-1, Math.min(1, (a * a + b * b - d * d) / (2 * a * b)))); return [base - k * bend, (Math.PI - n) * bend]; }
+function step(ph, stride, lift, w, rest) { ph -= Math.floor(ph); let x, y = 0, t = 0; if (ph < .6) { x = stride * (.5 - ph / .6); t = ph < .1 ? -(1 - ph / .1) * .25 : ph > .45 ? (ph - .45) / .15 * .35 : 0; } else { const q = (ph - .6) / .4, e = q * q * (3 - 2 * q); x = stride * (e - .5); y = -Math.sin(q * Math.PI) * lift; t = .35 * (1 - q) - .25 * q; } return [x * w + rest * (1 - w), y * w, t * w]; }
+const lerp = (a, b, t) => a + (b - a) * t, ease = (o, k, v, r, dt) => o[k] += (v - o[k]) * (1 - Math.exp(-r * dt));
+const K = { x: 150, v: 0, tx: 520, dir: 1, ph: 0, w: 0, guard: 0, swing: 0, lean: 0, sw: 0, sv: 0, cl: 0 }, G = { x: 1265, v: 0, ph: 0, w: 0, dir: -1, mode: 'hide', t: 3.5, lunge: 0, jaw: 0, hurt: 0, near: 0 };
+const opt = { torch: 1, lamp: 1, loot: false, far: 0 }; let T = 0, lampAt = [0, 0], eyeAt = [0, 0], sparks = [], torchK = 1, lampK = 1, handAt = [0, 0];
+
+function update(dt) {
+  T += dt; const d = K.tx - K.x, want = Math.abs(d) > 6 ? Math.sign(d) * 82 : 0; ease(K, 'v', want, 5, dt); K.x += K.v * dt; if (Math.abs(K.v) > 8) K.dir = Math.sign(K.v); else if (G.mode !== 'hide' || T > 4) K.dir = G.x > K.x ? 1 : -1; K.ph += Math.abs(K.v) * dt / (98 / .6); ease(K, 'w', Math.min(1, Math.abs(K.v) / 60), 8, dt); ease(K, 'cl', -K.v * .22 * K.dir, 3, dt);
+  const gap = Math.abs(G.x - K.x), out = G.mode !== 'hide'; ease(K, 'guard', out && gap < 520 ? 1 : 0, 3, dt); K.sv += (-K.sw * 34 - K.sv * 1.6 + (want * K.dir - K.v * K.dir) * .05 + Math.sin(K.ph * 12.56) * K.w * 1.6) * dt; K.sw += K.sv * dt; if (K.swing > 0) K.swing = Math.max(0, K.swing - dt / .75);
+  G.t -= dt; let gv = 0; const side = Math.sign(G.x - K.x) || 1;
+  if (G.mode === 'hide') { if (G.t < 0) { G.mode = 'stalk'; G.t = 7; } } else if (G.mode === 'stalk') { if (gap > 235) gv = -side * 62; else if (gap < 190) gv = side * 60; if (G.t < 0 && gap < 260) { G.mode = 'lunge'; G.t = .8; K.swing = 1; } } else if (G.mode === 'lunge') { gv = G.t > .42 ? -side * 190 : side * 170; if (G.t < .42 && !G.hit) { G.hit = 1; G.hurt = 1; for (let i = 0; i < 22; i++) sparks.push({ x: (G.x + K.x) / 2 + side * 28, y: FEET - 195, vx: side * (30 + Math.random() * 210), vy: -170 + Math.random() * 220, a: .3 + Math.random() * .5 }); } if (G.t < 0) { G.mode = 'flee'; G.hit = 0; } } else { gv = Math.sign(1265 - G.x) * 125; if (Math.abs(G.x - 1265) < 8) { G.mode = 'hide'; G.t = 4; gv = 0; } }
+  ease(G, 'v', gv, 6, dt); G.x = Math.max(60, Math.min(1290, G.x + G.v * dt)); G.dir = G.mode === 'flee' ? Math.sign(G.v) || G.dir : -side; G.ph += G.v * G.dir * dt / (110 / .6); ease(G, 'w', Math.min(1, Math.abs(G.v) / 45), 8, dt); ease(G, 'lunge', G.mode === 'lunge' && G.t > .3 ? 1 : 0, 12, dt); ease(G, 'jaw', G.mode === 'lunge' ? 1 : G.mode === 'stalk' ? .35 + .3 * Math.sin(T * 1.7) : .12, 7, dt); G.hurt = Math.max(0, G.hurt - dt * 1.4);
+  ease(opt, 'far', opt.farOn ? 1 : 0, 5, dt); const fl = noise(T * 7, 3) * .22 + noise(T * 17, 9) * .1; torchK += ((opt.torch ? .84 + fl : 0) - torchK) * Math.min(1, dt * 9); lampK += ((opt.lamp ? .9 + noise(T * 5, 40) * .2 : 0) - lampK) * Math.min(1, dt * 9);
+  for (const s of sparks) { s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 620 * dt; s.a -= dt; } sparks = sparks.filter(s => s.a > 0); if (opt.torch && Math.random() < dt * 5) sparks.push({ x: 470 + (Math.random() - .5) * 12, y: 270, vx: (Math.random() - .5) * 26, vy: -70 - Math.random() * 50, a: .5 + Math.random() * .7, up: 1 }); for (const s of sparks) if (s.up) s.vy -= 640 * dt;
+}
+function knight() {
+  const sq = 1 + Math.sin(T * 1.9) * .012, b = [K.dir * 1.06, 0, 0, .94 * sq, K.x, FEET - 16], g = K.guard, br = Math.sin(T * 1.9) * 1.3, bob = Math.cos(K.ph * 12.566) * 5 * K.w, hy = -162 + bob + g * 7, sw = K.swing > 0 ? 1 - K.swing : 0, cut = sw ? (sw < .35 ? -sw / .35 : sw < .55 ? -1 + (sw - .35) / .2 * 2.1 : 1.1 * (1 - (sw - .55) / .45)) : 0, lean = .045 * K.w + g * .05 + Math.max(0, cut) * .2;
+  const f = [step(K.ph + .5, 98, 20, K.w, -24 - g * 14), step(K.ph, 98, 20, K.w, 17 + g * 16)], hip = [-5, 5];
+  const limb = (i, s) => { const [x, y, t] = f[i], [a, q] = leg(hip[i], hy, x, y - 3, 84, 79), m = at(b, hip[i], hy, a), n = at(m, 1, 84, q), o = pt(n, 0, 79), z = .52; part('kShin', n, z, s); part('kThigh', m, z, s); part('kFoot', [K.dir * Math.cos(t), Math.sin(t), -K.dir * Math.sin(t), Math.cos(t), o[0], o[1]], z, s); };
+  const tor = at(b, 0, hy, lean), hd = at(tor, 1, -106 - br * .4, -lean * .6 + Math.sin(T * .7) * .05 - g * .04, 1.22);
+  // lantern arm: far side, held out ahead and out of its own light
+  const la = -1.02 - g * .22 + Math.sin(K.ph * 12.57) * .03 * K.w, ua = at(tor, 6, -92 - br, la), fa = at(ua, 1, 62, -.42), hand = pt(fa, 1, 62); handAt = hand;
+  part('kUpper', ua, .2, .75); part('kFore', fa, .2, .85);
+  part('cloak', at(tor, -10, -104 - br), .5, 1, [K.cl * K.dir * 1 - 4 * K.dir, 5 + K.w * 5, T * 2.2]);
+  limb(0, .62); limb(1, 1); part('kTorso', tor, .52); part('kHead', hd, .52);
+  const lm = at([1, 0, 0, 1, hand[0], hand[1] - 2], 0, 0, K.sw * K.dir * 1.2, 1.15); part('lantern', lm, .1, 1, [0, 0, 0], lampK); lampAt = pt(lm, 0, 40);
+  const ra = lerp(.38 + Math.sin(K.ph * 6.283) * .24 * K.w, .55, g) - (cut < 0 ? cut * -2.5 : cut * 1.15), rb = lerp(-.5, -1.55, g) + (cut > 0 ? cut * .9 : cut * .35), u2 = at(tor, -9, -90 - br, ra), f2 = at(u2, 1, 62, rb), s2 = at(f2, 1, 61, lerp(2.15, 1.35, g) + (cut > 0 ? cut * .5 : 0), 1.05); part('sword', s2, .52); part('kFore', f2, .52); part('kUpper', u2, .52);
+}
+function ghoul() {
+  const s = 1.06, dark = Math.min(1, Math.max(.05, (1235 - G.x) / 110)), b = [G.dir * s * 1.04, 0, 0, s * .96, G.x, FEET - 17], br = Math.sin(T * 2.6) * 2, L = G.lunge, bob = Math.cos(G.ph * 12.566) * 7 * G.w, hy = -122 + bob + L * 10 + G.hurt * 4, tl = .1 + L * .28 - G.hurt * .35 + Math.sin(T * 1.3) * .03, z = .5;
+  const f = [step(G.ph + .5, 110, 24, G.w, -34), step(G.ph, 110, 24, G.w, 24)];
+  const limb = (i, k) => { const [x, y, t] = f[i], [a, q] = leg(i ? 6 : -8, hy, x, y - 3, 78, 76), m = at(b, i ? 6 : -8, hy, a), n = at(m, 0, 78, q), o = at(n, 0, 76, -a - q + t); part('gShin', n, z, k * dark); part('gThigh', m, z, k * dark); part('gFoot', o, z, k * dark); };
+  const tor = at(b, 0, hy, tl), arm = (x, y, a, q, k, hold) => { const u = at(tor, x, y - br, a), v = at(u, 0, 82, q); if (hold && opt.loot) part('sword', at(v, 0, 88, 1.9), z, dark); part('gFore', v, z, k * dark); part('gUpper', u, z, k * dark); }, sw = Math.sin(G.ph * 6.283) * .3 * G.w;
+  arm(46, -92, -.35 - sw - L * 1.25, -.55 - L * .2, .6); limb(0, .6); limb(1, 1); part('gTorso', tor, z, dark);
+  const h = at(tor, 60, -98 - br, -tl + .12 - L * .2 + G.hurt * .5 + Math.sin(T * 2.1) * .06, 1.16); part('gJaw', at(h, 4, -8, .1 + G.jaw * .5), z, dark); part('gHead', h, z, dark);
+  const e = at(h, 29, -27); if (!opt.loot) { part('gEye', h, z, 1, [0, 0, 0], .8); part('gBrow', at(h, 0, -G.jaw * 2 + 2, 0), z, dark); } eyeAt = pt(h, 25, -30); if (opt.loot) { part('kHead', at(h, 14, 6, .08, 1.12), z, dark * .85); eyeAt = pt(h, 32, -30); }
+  arm(26, -88, -.1 + sw - L * 1.5, -.75 + L * .35 - G.jaw * .1, 1, true); if (opt.loot) part('kUpper', at(tor, 26, -90 - br, -.1 + sw * .6 - L * .9, 1.02), z, dark * .8);
+}
+function draw() {
+  const A = W / H, fit = Math.min(W / RW, H / RH), near = Math.max(fit, Math.min(H / 620, W / 600)), far = W / (A > 1 ? 4200 : 2300), zoom = near * Math.pow(far / near, opt.far), vw = W / zoom, vh = H / zoom, mid = G.mode === 'hide' ? K.x + 130 * K.dir : (K.x * 1.2 + G.x) / 2.2, cxT = vw >= RW ? RW / 2 : Math.max(vw / 2, Math.min(RW - vw / 2, mid)); cam.x += (lerp(cxT, RW / 2, opt.far) - cam.x) * (cam.init ? .05 : 1); cam.init = 1; cam.y = lerp(vh >= RH ? RH / 2 : RH - vh / 2, RH / 2, opt.far); cam.z = zoom;
+  const cu = u => gl.uniform4f(u.cam, cam.x, cam.y, 2 * zoom / W, 2 * zoom / H); lastCu = zoom;
+  gl.viewport(0, 0, W, H); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.useProgram(pPart.p); cu(pPart.u); gl.uniform1i(pPart.u.tc, 0); gl.uniform1i(pPart.u.tn, 1); const I = [1, 0, 0, 1, 0, 0]; part('room', I, 0); for (const [x, w, y] of [[K.x, 150, 0], [G.x, 170, 0]]) part('blob', [w, 0, 0, 30, x, FEET - 1 + y], 0, 0); ghoul(); knight();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.BLEND); gl.useProgram(pLit.p); cu(pLit.u); gt.forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); }); gl.uniform1i(pLit.u.tc, 0); gl.uniform1i(pLit.u.tn, 1); gl.uniform1i(pLit.u.tm, 2); gl.uniform1f(pLit.u.time, T % 1000); gl.uniform1f(pLit.u.gain, lerp(1.1, 2.0, opt.far));
+  const tw = noise(T * 6, 77) * 8 - 4; gl.uniform4fv(pLit.u.L, [470 + tw, 268 + tw, .34, 400 * Math.sqrt(torchK), lampAt[0], lampAt[1], .86, 310 * Math.sqrt(lampK), 1245, 470, .3, 90, 0, 0, 0, 0]); gl.uniform4fv(pLit.u.K, [1.4 * torchK, .62 * torchK, .22 * torchK, 1, 1.75 * lampK, 1.08 * lampK, .55 * lampK, .8, .05, .09, .13, .9, 0, 0, 0, 0]); gl.drawArrays(gl.TRIANGLES, 0, NV);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.useProgram(pFx.p); cu(pFx.u); gl.uniform1f(pFx.u.time, T % 1000); const fx = (k, x, y, w, h, r, g, b, a) => { gl.uniform1f(pFx.u.kind, k); gl.uniform4f(pFx.u.box, x, y, w, h); gl.uniform4f(pFx.u.col, r, g, b, a); gl.drawArrays(gl.TRIANGLES, 0, NV); };
+  fx(0, 470, 275, 190, 190, 1, .45, .12, .3 * torchK); fx(1, 470, 262, 30, 52, 1, 1, 1, torchK); fx(0, lampAt[0], lampAt[1], 95, 95, 1, .6, .22, .42 * lampK); fx(0, eyeAt[0], eyeAt[1], 34, 34, 1, .7, .15, .16);
+  for (const s of sparks) fx(0, s.x, s.y, 5, 5, 1, .6, .25, Math.min(1, s.a * 3));
+  for (let i = 0; i < 26; i++) { const x = (i * 173.3 + T * (5 + i % 4)) % RW, y = 130 + (i * 97.7 + Math.sin(T * .3 + i) * 30) % 500, l = Math.exp(-Math.hypot(x - 470, y - 268) / 170) * torchK + Math.exp(-Math.hypot(x - lampAt[0], y - lampAt[1]) / 120) * lampK; if (l > .06) fx(0, x, y, 3, 3, 1, .75, .45, l * .55); }
+}
+let lastCu = 1;
+// ---------- start ----------
+const upload = b => Object.assign(b, { tc: tex(b.W, b.H, b.c8, true), tn: tex(b.W, b.H, b.n8, true), c8: null, n8: null });
+await new Promise(r => setTimeout(r, 30));
+try {
+  const t0 = performance.now(), groups = [...document.querySelectorAll('#art > g')]; for (const g of groups) P[g.id] = upload(bake([...g.querySelectorAll('path')], 1.7)); P.room = upload(bake(room(), 1.25, [0, 0, RW, RH])); window.bakeMs = Math.round(performance.now() - t0); const n = 64, c8 = new Uint8Array(n * n * 4), n8 = new Uint8Array(n * n * 4).fill(128); for (let i = 0; i < n * n; i++) { const d = Math.hypot(i % n - 31.5, (i / n | 0) - 31.5) / 32; c8[i * 4 + 3] = 205 * Math.max(0, 1 - d) ** .8; n8[i * 4 + 2] = n8[i * 4 + 3] = 0; } P.blob = upload({ W: n, H: n, c8, n8, x0: -.5, y0: -.5, w: 1, h: 1 }); $('art').remove(); size(); $('msg').remove();
+} catch (e) { $('msg').textContent = 'The test couldn’t start: ' + e.message; throw e; }
+cv.addEventListener('pointerdown', e => { const x = (e.clientX / innerWidth * W - W / 2) / lastCu + cam.x; K.tx = Math.max(150, Math.min(1020, x)); });
+const tog = (id, f) => $(id).addEventListener('click', () => $(id).setAttribute('aria-pressed', !!f())); tog('bTorch', () => opt.torch ^= 1); tog('bLamp', () => opt.lamp ^= 1); tog('bLoot', () => opt.loot = !opt.loot); tog('bFar', () => opt.farOn = !opt.farOn);
+let prev = 0, held = false; function frame(ms) { if (!held) { const dt = Math.min(.05, (ms - prev) / 1000); prev = ms; update(dt); draw(); } requestAnimationFrame(frame); } requestAnimationFrame(frame);
+window.styleTest = { K, G, opt, hold(s) { held = true; for (let i = 0; i < s * 60; i++) update(1 / 60); for (let i = 0; i < 90; i++) { if (i > 85) draw(); else { cam.init = 0; } } gl.finish(); } };
+</script>
+</body>
+</html>
